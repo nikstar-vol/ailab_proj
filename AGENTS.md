@@ -39,6 +39,14 @@ After changing source data, its assembly or paths, run `all`. After changing fea
 
 The default pipeline is offline. [OpenF1](https://openf1.org/docs/) downloads and assembly are separate maintenance tasks. The [2024–25 adapter](pipeline/openf1/) and [2023 adapter](pipeline/openf1/legacy2023/) use different raw layouts. Assembly overwrites event exports. Do not rebuild or download for routine inspection. When adding a race, verify source format, session types, official grid, classification, DNS, pit-lane starts and qualifying decisions before extending the registry. Check assumptions in the adapter and tests, especially the current 20 starters per event.
 
+## OpenF1 download rules
+
+- Check the event's `raw/` folder first. Reuse complete, validated responses and resume only missing batches. Ignore partial `.part` files. Use the [existing downloader](pipeline/openf1/download.cjs) for supported events.
+- For `car_data` and `location`, always specify one `session_key`. Fetch the session roster first, sort the actual driver numbers and request non-overlapping groups of **at most 5 drivers for a race or 10 for practice and qualifying**. Avoid full-grid requests for these streams. For a single driver, filter by that driver directly.
+- **HTTP 413 or a size-related 422:** Do not retry the same request. Read the error detail, halve only the failed group and retry the smaller groups. If one driver still exceeds the limit, split by non-overlapping UTC intervals. The current downloader stops on these errors, so adjust the request before resuming. For other 422 errors, check the query parameters first.
+- **HTTP 429:** Use one shared request schedule across workers and retries. Run one downloader at a time and space request starts by at least 2.2 seconds. This keeps traffic below the 30 requests/minute limit observed during the Abu Dhabi downloads. Pause all workers for at least 15 seconds or the server's `Retry-After` delay, whichever is longer. Increase the pause on repeated 429s and stop after five attempts per request.
+- Before accepting a batch, verify the meeting and session keys and coverage of all requested drivers. Keep any extra numbers returned by range filters in raw files only. Check for gaps and overlaps before assembly, especially after changing batch sizes.
+
 ## Dataset contract
 
 - [Dataset builder](pipeline/dataset.cjs) emits four files with one unique `(meeting_key, driver_id)` per starter. Features (`data/derived/features.csv`) contain only explicit pre-race fields. Targets (`data/derived/targets.csv`) contain the same keys and `target`. Inventory (`data/derived/q1.csv`) is for diagnostics. Samples (`data/derived/q1_samples.jsonl`) contain unresampled Q1 telemetry and location streams.
