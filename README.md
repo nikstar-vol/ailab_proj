@@ -1,0 +1,43 @@
+# Formula 1 podium prediction with Q1 telemetry
+
+Can a driver’s best lap in the first qualifying session (Q1) improve a podium prediction based on the starting grid? This project also asks whether principal component analysis (PCA) reduces overfitting in a multilayer perceptron (MLP) trained on lap profiles.
+
+**Current status** — The pipeline verifies [OpenF1](https://openf1.org/docs/) exports and prepares pre-race features and separate race labels. The local sample covers the 2023–2025 Abu Dhabi Grands Prix, with 60 starts, 27 drivers and 59 valid Q1 profiles. Distance resampling and model training are still planned.
+
+## Repository layout
+
+```text
+ailab_proj/
+├── config/          Event definitions and persistent driver IDs
+├── data/
+│   ├── events/      Local exports by season and circuit
+│   └── derived/     Q1 samples, features and labels
+├── pipeline/        Data collection, assembly and verification
+├── preprocessing/   Independent workspace for manual experiments
+├── tests/           Dataset checks and regression tests
+├── docs/            Research notes and experiment designs
+└── archive/         Original single-driver example script
+```
+
+## Getting started
+
+Use **Node.js 24**. No package installation is required. The dataset stays local, so a fresh clone contains only the folder structure under `data/`.
+
+To check the feature and label rules without downloading data, run
+
+```sh
+node --test --test-name-pattern="outcomes" tests/pipeline.test.cjs
+```
+
+With the [local event exports](docs/pipeline.md) in place, run the full pipeline from the repository root.
+
+```sh
+node pipeline/run.cjs all
+```
+
+## Documentation
+
+- [Pipeline guide](docs/pipeline.md) — required files, commands and output schemas
+- [Preprocessing guide](preprocessing/README.md) — telemetry fields, timestamps and sample laps
+- [Research notes](docs/session.md) — verified coverage, missing data and next steps
+- [Original experiment plan](docs/F1_MLP_PCA_Session.md) and [driver card design](docs/F1_Driver_Card.md) — proposed features and model comparisons

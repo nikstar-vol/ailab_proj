@@ -1,0 +1,25 @@
+const fs=require('node:fs'), path=require('node:path'), assert=require('node:assert/strict');
+const config=require('../../config/events.json').find(e=>e.adapter==='yas'&&e.year===Number(process.argv[2]));
+assert(config,'Pass year 2024 or 2025');
+process.chdir(path.join(__dirname,'../..',config.path));
+const load=p=>JSON.parse(fs.readFileSync(p,'utf8'));
+const get=(k,e)=>load('raw/'+k+'_'+e+'.json');
+function stream(k,e) {
+  const prefix=k+'_'+e;
+  const files=fs.existsSync('raw/'+prefix+'.json')?[prefix+'.json']:
+    fs.readdirSync('raw').filter(f=>f.startsWith(prefix+'_batch_')&&f.endsWith('.json'));
+  const data={},roster=get(k,'drivers').map(d=>d.driver_number).sort((a,b)=>a-b);
+  for(const f of files) {
+    const rows=load('raw/'+f);
+    assert(rows.every(x=>x.session_key===k&&x.meeting_key===config.meeting_key),f);
+    for(const [id,group] of Object.entries(Object.groupBy(rows,x=>x.driver_number))) {
+      if(!roster.includes(Number(id)))continue; // Unassigned numbers stay in raw only.
+      assert(!data[id],'Overlapping batches '+f);
+      if(!group.every((x,i)=>!i||x.date>=group[i-1].date))group.sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));
+      data[id]=group;
+    }
+  }
+  assert.deepEqual(Object.keys(data).map(Number),roster,prefix);
+  return data;
+}
+module.exports={config,load,get,stream};

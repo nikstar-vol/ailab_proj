@@ -1,0 +1,42 @@
+# Keep the local dataset out of Git, including small tables and snapshots.
+/data/**
+!/data/**/
+!/data/**/.gitkeep
+/archive/**
+!/archive/**/
+!/archive/**/*.cjs
+/preprocessing/input/**
+!/preprocessing/input/.gitkeep
+/preprocessing/output/**
+!/preprocessing/output/.gitkeep
+
+# Data exports and model artifacts outside the standard directories
+*.csv
+*.jsonl
+*.parquet
+*.gz
+*.zip
+*.npy
+*.npz
+*.pkl
+*.joblib
+*.pt
+*.onnx
+*.tmp
+*.part
+
+# Local environments, credentials and tools
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+node_modules/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.pytest_cache/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
