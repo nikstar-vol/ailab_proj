@@ -52,6 +52,14 @@ If the skill is unavailable, inspect the relevant code, propose a plan with succ
 - Write all GitHub content in English, including code, documentation, CLI output, and commits. Preserve names and source data.
 - Update [session notes](docs/session.md) when the research stage changes.
 
+### Before Every Commit
+
+1. Check the branch and existing changes with `git status --short --branch` and `git diff --cached --name-status`. Stage only the requested paths or hunks. Preserve unrelated work, including anything already staged. Use an isolated index if needed.
+2. Inspect the complete staged diff with `git diff --cached`, including additions, deletions and renames. Exclude secrets, local data, generated datasets and notebook outputs that embed data. Under `data/`, `preprocessing/input/` and `preprocessing/output/`, only empty `.gitkeep` files belong in Git.
+3. Run `git diff --cached --check` and the applicable checks in [Verify and Report](#verify-and-report). Ensure the checks cover the version being committed. If unstaged edits affect the result, verify the staged version in isolation.
+4. Have an independent Astra reviewer check the staged diff and verification results against the request. Resolve blocking findings before committing. If a required check fails or cannot run, or review is pending, report the blocker and leave the commit pending.
+5. Recheck the staged diff immediately before committing. If it changed, repeat the affected checks and review. After committing, confirm the intended files with `git show --name-status HEAD` and check that unrelated work remains intact.
+
 ## Data Rules
 
 - Keep datasets and snapshots out of Git. Review staged files before committing.
