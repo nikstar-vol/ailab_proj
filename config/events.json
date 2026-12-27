@@ -18,6 +18,46 @@
     "expected":{"laps":2625,"telemetry":2123827,"location":2186302,"missing":["SAR"],"podium":["VER","LEC","RUS"]}
   },
   {
+    "year":2024,"meeting_key":1231,"round":3,"dates":["2024-03-22","2024-03-23","2024-03-24"],
+    "path":"data/events/2024/australia","stem":"Australia_2024","adapter":"standard",
+    "grand_prix":"Australia","circuit":"Albert Park Circuit","slug":"australia",
+    "keys":{"fp1":9481,"fp2":9482,"fp3":9483,"qualifying":9484,"race":9488},
+    "expected":{"sessions":97,"laps":2673,"telemetry":2033424,"location":2085956,"missing":[],"podium":["SAI","LEC","NOR"]},
+    "grid":[1,55,4,16,81,11,63,22,18,14,44,23,77,20,31,27,10,3,24],
+    "q1_ms_in_grid_order":[76819,76731,77430,76984,77369,76805,77062,77356,77376,76991,77499,77130,77543,77709,77617,77976,77982,78085,78188],
+    "classified":[55,16,4,81,11,18,22,14,27,20,23,3,10,77,24,31,63],
+    "race_laps_in_grid_order":[3,58,58,58,58,58,56,58,58,58,15,57,57,57,57,58,57,57,57],
+    "pit_lane_starts":[24],
+    "withdrawn":[2],
+    "unclassified_sessions":{"9482":[23]},
+    "ambiguous_laps":{"9481":{"55":[1,2,5]}}
+  },
+  {
+    "year":2024,"meeting_key":1237,"round":9,"dates":["2024-06-07","2024-06-08","2024-06-09"],
+    "path":"data/events/2024/canada","stem":"Canada_2024","adapter":"standard",
+    "grand_prix":"Canada","circuit":"Circuit Gilles-Villeneuve","slug":"canada",
+    "keys":{"fp1":9524,"fp2":9525,"fp3":9526,"qualifying":9527,"race":9531},
+    "expected":{"sessions":100,"laps":2841,"telemetry":1921520,"location":1986560,"missing":[],"podium":["VER","NOR","RUS"]},
+    "grid":[63,1,4,81,3,14,44,22,18,23,16,55,2,20,10,11,27,31,77,24],
+    "q1_ms_in_grid_order":[73013,72360,72959,72907,73240,73117,72851,72748,73088,72896,73107,73038,73063,73217,73289,73326,73978,73435,73366,74292],
+    "classified":[1,4,63,44,81,14,18,3,10,31,27,20,77,22,24],
+    "race_laps_in_grid_order":[70,70,70,70,70,70,70,70,70,52,40,52,23,70,70,51,70,70,70,69],
+    "pit_lane_starts":[77,24]
+  },
+  {
+    "year":2024,"meeting_key":1240,"round":12,"dates":["2024-07-05","2024-07-06","2024-07-07"],
+    "path":"data/events/2024/great_britain","stem":"Great_Britain_2024","adapter":"standard",
+    "grand_prix":"Great Britain","circuit":"Silverstone Circuit","slug":"great-britain",
+    "keys":{"fp1":9551,"fp2":9552,"fp3":9553,"qualifying":9554,"race":9558},
+    "expected":{"sessions":100,"laps":2702,"telemetry":2111919,"location":2175662,"missing":[],"podium":["HAM","VER","NOR"]},
+    "grid":[63,44,4,1,81,27,55,18,23,14,16,2,22,24,3,77,20,31,11,10],
+    "q1_ms_in_grid_order":[90106,89547,91596,91342,90895,91929,90557,91410,91135,91264,90496,91608,90994,91190,91291,92431,92905,94557,98348,99804],
+    "classified":[44,1,4,81,55,27,18,14,23,22,2,20,3,16,77,31,11,24],
+    "race_laps_in_grid_order":[33,52,52,52,52,52,52,52,52,52,51,52,52,50,51,51,52,50,50,0],
+    "pit_lane_starts":[11],
+    "dns":[10]
+  },
+  {
     "year":2024,"meeting_key":1244,"round":16,"dates":["2024-08-30","2024-08-31","2024-09-01"],
     "path":"data/events/2024/italy","stem":"Italy_2024","adapter":"standard",
     "grand_prix":"Italy","circuit":"Autodromo Nazionale Monza","slug":"italy",

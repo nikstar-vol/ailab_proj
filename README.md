@@ -2,7 +2,7 @@
 
 Can a driver’s best lap in the first qualifying session (Q1) improve a podium prediction based on the starting grid? This project also asks whether principal component analysis (PCA) reduces overfitting in a multilayer perceptron (MLP) trained on lap profiles.
 
-**Current status** — The pipeline verifies [OpenF1](https://openf1.org/docs/) exports and prepares pre-race features and separate race labels. The local sample covers six weekends at four circuits, with 120 starts, 28 drivers and 119 official best Q1 laps with telemetry. It includes Abu Dhabi in 2023–2025, Bahrain 2023, Italy 2024 and Japan 2025. Distance resampling and model training are still planned.
+**Current status** — The pipeline verifies [OpenF1](https://openf1.org/docs/) exports and prepares pre-race features and separate race labels. The local sample covers nine weekends at seven circuits, with 178 starts, 28 drivers and 177 official best Q1 laps with telemetry. It includes Abu Dhabi in 2023–2025, Bahrain 2023, Australia, Canada, Great Britain and Italy in 2024 and Japan 2025. Distance resampling and model training are still planned.
 
 ## Repository layout
 

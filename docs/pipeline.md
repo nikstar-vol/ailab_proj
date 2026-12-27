@@ -1,6 +1,6 @@
 # Local data and pipeline guide
 
-The [project overview](../README.md) describes the research questions. This guide covers the local files and commands used to reproduce the six-weekend dataset.
+The [project overview](../README.md) describes the research questions. This guide covers the local files and commands used to reproduce the nine-weekend dataset.
 
 ## Required files
 
@@ -60,7 +60,7 @@ Logan Sargeant had no official Q1 time at Abu Dhabi 2023. His qualifying positio
 
 ## Adding another event
 
-Create a folder under `data/events/<year>/<event>/` and register a unique `meeting_key`. Check session formats, starter counts, grid penalties, pit-lane starts, non-starters and official classifications. Extend the adapter and regression tests for any new formats. The current scripts assume three practice sessions, qualifying and a race with 20 starters.
+Create a folder under `data/events/<year>/<event>/` and register a unique `meeting_key`. Check session formats, starter counts, grid penalties, pit-lane starts, non-starters and official classifications. Extend the adapter and regression tests for any new formats. The current scripts assume three practice sessions, qualifying and a race with 19 or 20 starters. The published grid position remains the feature for a pit-lane starter. The overview stores withdrawals and DNS entries in `non_starters` and FP1 substitutes in `fp1_only_drivers`. Only `drivers` contributes rows to the four outputs.
 
 Use meeting keys with the [downloader](../pipeline/openf1/download.cjs) and [assembler](../pipeline/openf1/assemble.cjs). The following example downloads missing batches for Bahrain 2023, Italy 2024 and Japan 2025, then rebuilds and verifies Bahrain only. Assembly overwrites the selected event's exports. Follow the [OpenF1 download rules](../AGENTS.md#openf1-download-rules).
 

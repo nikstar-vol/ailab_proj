@@ -7,7 +7,17 @@ assert.equal(root.event.meeting_key,config.meeting_key);
 assert.equal(root.event.circuit,config.circuit);
 assert.deepEqual(root.event,brief.event);
 assert.deepEqual(brief.unavailable_pit_sessions,config.unavailable_pit_sessions);
-for(const [i,d] of root.drivers.entries()){
+const nonStarters=root.non_starters??[];
+assert.deepEqual(nonStarters.map(d=>d.driver.driver_number),[...(config.dns??[]),...(config.withdrawn??[])]);
+for(const d of [...root.drivers,...nonStarters]){
+  const i=config.grid.indexOf(d.driver.driver_number);
+  if(i<0){
+    assert.equal(d.result,null);
+    assert.equal(d.sessions.race.status,'did_not_participate');
+    continue;
+  }
+  assert.equal(d.sessions.race.classification.dns,config.dns?.includes(d.driver.driver_number)??false);
+  if(d.sessions.race.classification.dns)assert.equal(d.result.target,null);
   assert.equal(d.pre_race.grid_position,i+1);
   assert.equal(Math.round(d.pre_race.qualifying_seconds.Q1*1000),config.q1_ms_in_grid_order[i]);
   assert.equal(d.result.finish_position,config.classified.indexOf(d.driver.driver_number)+1||null);
@@ -15,11 +25,11 @@ for(const [i,d] of root.drivers.entries()){
 }
 assert.deepEqual(root.totals,brief.totals);
 assert.deepEqual(root.by_session,brief.by_session);
-assert.deepEqual(root.drivers.map(d=>d.driver.driver_number),config.grid);
-assert.deepEqual(root.drivers.map(d=>d.result.target).sort(),[...Array(17).fill(0),1,2,3]);
-const drivers=[...root.drivers,...root.fp1_only_drivers];
+assert.deepEqual(root.drivers.map(d=>d.driver.driver_number),config.grid.filter(id=>!config.dns?.includes(id)));
+assert.deepEqual(root.drivers.map(d=>d.result.target).sort(),[...Array(root.drivers.length-3).fill(0),1,2,3]);
+const drivers=[...root.drivers,...root.fp1_only_drivers,...nonStarters];
 assert.equal(new Set(drivers.map(d=>d.driver.driver_number)).size,drivers.length);
-for (const [i,d] of [...brief.drivers,...brief.fp1_only_drivers].entries()) {
+for (const [i,d] of [...brief.drivers,...brief.fp1_only_drivers,...(brief.non_starters??[])].entries()) {
   assert.deepEqual(drivers[i],load(d.file),d.file);
   for(const key of ['driver','result','pre_race','totals'])assert.deepEqual(d[key],drivers[i][key]);
 }
@@ -27,10 +37,12 @@ let sessions=0,laps=0,samples=0,coords=0,excluded=0;
 const empty=[];
 for(const [key,k] of Object.entries(keys)) {
   const present=drivers.filter(d=>d.sessions[key].counts);
-  assert.equal(present.length,20);
+  assert.deepEqual(present.map(d=>d.driver.driver_number).sort((a,b)=>a-b),
+    get(k,'drivers').map(d=>d.driver_number).sort((a,b)=>a-b));
   const shared=root.shared_sessions[key];
   for(const e of ['weather','race_control'])assert.deepEqual(shared[e],get(k,e),e);
   const rawLaps=Object.groupBy(get(k,'laps'),l=>l.driver_number);
+  const results=Object.groupBy(get(k,'session_result'),r=>r.driver_number);
   const pitAvailable=!config.unavailable_pit_sessions?.includes(k);
   const pits=pitAvailable?Object.groupBy(get(k,'pit'),p=>p.driver_number):{};
   for(const d of present) {
@@ -39,8 +51,19 @@ for(const [key,k] of Object.entries(keys)) {
     assert.equal(s.session_key,k);
     assert.equal(s.pit_events_available??true,pitAvailable);
     assert.deepEqual(s.pit_events,pits[id]??[]);
-    assert.equal(s.laps.length,s.classification.number_of_laps);
-    assert.equal(s.laps.length+s.excluded_lap_records.length,rawLaps[id].length);
+    const ambiguous=config.ambiguous_laps?.[k]?.[id]??[];
+    const records=rawLaps[id]??[];
+    const expectedLaps=ambiguous.length?records.length-ambiguous.length:s.classification?.number_of_laps??0;
+    assert.equal(s.laps.length,expectedLaps);
+    assert.equal(s.laps.length+s.excluded_lap_records.length,records.length);
+    assert.deepEqual(s.excluded_lap_records.filter(l=>ambiguous.includes(l.lap_number)).map(l=>l.lap_number),ambiguous);
+    assert.deepEqual(s.classification,results[id]?.[0]??null);
+    assert.equal(s.classification===null,config.unclassified_sessions?.[k]?.includes(id)??false);
+    const original=records.slice().sort((a,b)=>a.lap_number-b.lap_number);
+    const excludedRecords=original.filter(x=>ambiguous.includes(x.lap_number)||x.lap_number>s.classification.number_of_laps);
+    assert.deepEqual(s.excluded_lap_records,excludedRecords);
+    const timing=original.filter(x=>!excludedRecords.includes(x)).map(({session_key,meeting_key,driver_number,...row})=>row);
+    assert.deepEqual(s.laps.map(l=>l.timing),timing);
     excluded+=s.excluded_lap_records.length;
     let prev=-Infinity;
     for(const l of s.laps) {
@@ -71,7 +94,7 @@ for(const [key,k] of Object.entries(keys)) {
     if(field==='telemetry')samples+=total;else coords+=total;
   }
 }
-assert.equal(sessions,100);
+assert.equal(sessions,config.expected.sessions??100);
 assert.equal(laps,root.totals.laps);
 assert.equal(samples,root.totals.telemetry);
 assert.equal(coords,root.totals.location);

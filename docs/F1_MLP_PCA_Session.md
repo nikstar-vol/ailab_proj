@@ -1,6 +1,6 @@
 # Predicting the Formula 1 podium with an MLP and PCA
 
-> **Historical research proposal.** This document preserves the original Monza example, proposed data layout and tentative season split. The [current research notes](session.md) supersede those choices. The working dataset covers six weekends in 2023–2025, uses uncompressed event exports and identifies rows by `(meeting_key, driver_id)`. The 2026 season is outside the current scope.
+> **Historical research proposal.** This document preserves the original Monza example, proposed data layout and tentative season split. The [current research notes](session.md) supersede those choices. The working dataset covers nine weekends in 2023–2025, uses uncompressed event exports and identifies rows by `(meeting_key, driver_id)`. The 2026 season is outside the current scope.
 
 ## Research question
 

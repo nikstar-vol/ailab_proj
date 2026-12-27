@@ -12,7 +12,9 @@ const key = r => r.meeting_key+'/'+r.driver_id;
 test('all tables share the same unique keys and the pre-race column list is closed', () => {
   const samples = derived('q1_samples.jsonl').map(line => JSON.parse(line));
   const keys = new Set(samples.map(key));
-  assert.equal(keys.size, events.length*20);
+  assert.equal(keys.size, events.reduce((n,e)=>n+(e.grid?.length??20)-(e.dns?.length??0),0));
+  assert(!keys.has('1231/logan_sargeant'));
+  assert(!keys.has('1240/pierre_gasly'));
   assert.equal(samples.length, keys.size);
   for (const [name, header] of [
     ['features.csv','meeting_key,driver_id,grid_position,qualifying_position,q1_missing,q1_s,q1_min_speed_kmh,q1_max_speed_kmh'],
@@ -49,16 +51,30 @@ test('2024 Perez restored time is accepted, deleted or ambiguous laps are reject
   assert.throws(()=>selectQ1({...q,laps:[...q.laps,selected.lap]},83.559,11,messages),/Q1 car/);
 });
 
-test('qualifying restarts preserve the Q1 window at Bahrain and Suzuka', () => {
-  for (const [meeting,phases] of [[1141,[1,1,2,3]],[1256,[1,2,2,3]]]) {
+test('qualifying restarts preserve the Q1 window at Bahrain, Silverstone and Suzuka', () => {
+  for (const [meeting,phases] of [[1141,[1,1,2,3]],[1240,[1,1,2,3]],[1256,[1,2,2,3]]]) {
     const e = events.find(entry => entry.meeting_key===meeting);
     const messages = JSON.parse(read(e.path+'/raw/'+e.keys.qualifying+'_race_control.json'));
     assert.deepEqual(messages.filter(m=>m.message==='SESSION STARTED').map(m=>m.qualifying_phase),phases);
-    const q = JSON.parse(read(e.path+'/drivers/01_VER.json')).sessions.qualifying;
-    const selected = selectQ1(q,e.q1_ms_in_grid_order[0]/1000,1,messages);
+    const entry = JSON.parse(read(e.path+'/'+e.stem+'_overview.json')).drivers[0];
+    const q = JSON.parse(read(e.path+'/'+entry.file)).sessions.qualifying;
+    const selected = selectQ1(q,e.q1_ms_in_grid_order[0]/1000,entry.driver.driver_number,messages);
     assert.equal(selected.lap.segment,'Q1');
-    assert.throws(()=>selectQ1(q,e.q1_ms_in_grid_order[0]/1000,1,
+    assert.throws(()=>selectQ1(q,e.q1_ms_in_grid_order[0]/1000,entry.driver.driver_number,
       messages.filter(m=>m.qualifying_phase!==2)));
+  }
+});
+
+test('withdrawals and DNS retain session data outside the starter tables', () => {
+  for(const [meeting,code] of [[1231,'SAR'],[1240,'GAS']]){
+    const e=events.find(event=>event.meeting_key===meeting);
+    const overview=JSON.parse(read(e.path+'/'+e.stem+'_overview.json'));
+    assert.equal(overview.drivers.length,19);
+    assert.deepEqual(overview.non_starters.map(d=>d.driver.code),[code]);
+    const driver=JSON.parse(read(e.path+'/'+overview.non_starters[0].file));
+    assert.equal(driver.result?.target??null,null);
+    if(meeting===1231)assert.equal(driver.sessions.race.status,'did_not_participate');
+    else assert.equal(driver.sessions.race.classification.dns,true);
   }
 });
 

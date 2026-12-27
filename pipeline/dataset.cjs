@@ -80,13 +80,15 @@ function build(events) {
     const overview = load(dir+e.stem+'_overview.json');
     const control = load(dir+'raw/'+e.keys.qualifying+'_race_control.json');
     const missing = [], podium = [], numbers = new Set();
-    assert.equal(overview.drivers.length,20);
+    const starters=e.grid?.filter(id=>!e.dns?.includes(id));
+    assert.equal(overview.drivers.length,starters?.length??20);
     for (const [i, entry] of overview.drivers.entries()) {
       const file = dir+entry.file;
       const {driver, pre_race:pre, sessions, result} = load(file);
       assert.deepEqual(driver, entry.driver);
       assert.deepEqual(pre, entry.pre_race);
-      assert.equal(pre.grid_position, i+1);
+      assert.equal(pre.grid_position, e.grid?e.grid.indexOf(driver.driver_number)+1:i+1);
+      if(starters)assert.equal(driver.driver_number,starters[i]);
       assert.equal(sessions.qualifying.session_key, e.keys.qualifying);
       assert.equal(sessions.race.session_key, e.keys.race);
       const {driver_number, code, team} = driver;

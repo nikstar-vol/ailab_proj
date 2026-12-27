@@ -2,7 +2,7 @@
 
 **Manual preprocessing.** The [independent workspace](../preprocessing/README.md) is reserved for the user’s own preprocessing code. The Q1 inventory and samples in `preprocessing/input/` are a snapshot of the 60 Abu Dhabi entries. The main pipeline leaves these copies unchanged. Use `data/derived/` for the expanded sample.
 
-**Current status.** Six weekends at four circuits contribute 120 starts to the baseline driver features (`data/derived/features.csv`), targets (`data/derived/targets.csv`), Q1 inventory (`data/derived/q1.csv`) and Q1 samples (`data/derived/q1_samples.jsonl`). We found telemetry for 119 official best Q1 laps. Logan Sargeant had no official Q1 time in Abu Dhabi 2023. His row has `q1_missing = 1`, empty time and speed fields and a `null` profile. Interpolation, PCA and MLP training are still pending.
+**Current status.** Nine weekends at seven circuits contribute 178 starts to the baseline driver features (`data/derived/features.csv`), targets (`data/derived/targets.csv`), Q1 inventory (`data/derived/q1.csv`) and Q1 samples (`data/derived/q1_samples.jsonl`). We found telemetry for 177 official best Q1 laps. Logan Sargeant had no official Q1 time in Abu Dhabi 2023. His row has `q1_missing = 1`, empty time and speed fields and a `null` profile. Interpolation, PCA and MLP training are still pending.
 
 **Project migration.** The event exports moved to `data/events/`, the initial Verstappen experiment to `archive/` and the scripts to `pipeline/`. Checksums of the four data collections matched before and after the move, covering 491 files excluding scripts. All 60 rows of the original Q1 inventory retained their values. Paths changed and `driver_id` was added. A subsequent English translation updated the explanatory text in the exports and generators. See the [pipeline guide](pipeline.md) for commands and output schemas.
 
@@ -12,21 +12,27 @@
 |---|---:|---:|---:|---:|---:|
 | Bahrain 2023 (1141) | 2,555 | 2,255,560 | 2,296,740 | 20 | 345–359 |
 | Abu Dhabi 2023 (1226) | 2,625 | 2,123,827 | 2,186,302 | 19 | 312–326 |
+| Australia 2024 (1231) | 2,673 | 2,033,424 | 2,085,956 | 19 | 285–302 |
+| Canada 2024 (1237) | 2,841 | 1,921,520 | 1,986,560 | 20 | 261–278 |
+| Great Britain 2024 (1240) | 2,702 | 2,111,919 | 2,175,662 | 19 | 336–365 |
 | Italy 2024 (1244) | 2,553 | 1,998,160 | 2,080,520 | 20 | 291–312 |
 | Abu Dhabi 2024 (1252) | 2,614 | 2,095,973 | 2,161,855 | 20 | 307–324 |
 | Japan 2025 (1256) | 2,409 | 2,016,880 | 2,068,680 | 20 | 314–339 |
 | Abu Dhabi 2025 (1276) | 2,884 | 2,064,500 | 2,109,480 | 20 | 299–323 |
-| **Total** | **15,640** | **12,554,900** | **12,903,577** | **119** | **291–359** |
+| **Total** | **23,856** | **18,621,763** | **19,151,755** | **177** | **261–365** |
 
-Each weekend includes FP1, FP2, FP3, qualifying and the race. Totals include FP1-only participants and samples outside lap windows. The Q1 inventory covers race starters only. Its `file` field is relative to the project root. `q1_lap` is the qualifying lap number. `window_delta_ms` is the window duration minus the official lap time in milliseconds.
+Each weekend includes FP1, FP2, FP3, qualifying and the race. Totals include FP1-only participants, non-starters and samples outside lap windows. The Q1 inventory covers race starters only. Its `file` field is relative to the project root. `q1_lap` is the qualifying lap number. `window_delta_ms` is the window duration minus the official lap time in milliseconds.
 
 The Q1 inventory excludes race results. All four files use the composite key `(meeting_key, driver_id)`. The [driver registry](../config/drivers.json) has 28 persistent local IDs. Jack Doohan retains the same ID with car 61 in Abu Dhabi 2024 and car 7 in Japan 2025. Nyck de Vries joins the sample in Bahrain 2023.
 
-We checked 100 driver-session pairs per event. We compared individual drivers with the full JSON and both sample streams with the [OpenF1](https://openf1.org/docs/) downloads. The [event registry](../config/events.json) stores session keys and reference values for starting positions, Q1 times, race classifications and lap counts. The following official Formula 1 records cover the standard adapter. Abu Dhabi 2023 has a separate section below.
+We checked 897 driver-session pairs. Australia has 97 because Sargeant withdrew after FP2. Each other weekend has 100. We compared individual drivers with the full JSON and both sample streams with the [OpenF1](https://openf1.org/docs/) downloads. The [event registry](../config/events.json) stores session keys and reference values for starting positions, Q1 times, race classifications and lap counts. The following official Formula 1 records cover the standard adapter. Abu Dhabi 2023 has a separate section below.
 
 | Event | Grid | Qualifying | Race |
 |---|---|---|---|
 | Bahrain 2023 | [Starting grid](https://www.formula1.com/en/results/2023/races/1141/bahrain/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2023/races/1141/bahrain/qualifying) | [Classification](https://www.formula1.com/en/results/2023/races/1141/bahrain/race-result) |
+| Australia 2024 | [Starting grid](https://www.formula1.com/en/results/2024/races/1231/australia/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2024/races/1231/australia/qualifying) | [Classification](https://www.formula1.com/en/results/2024/races/1231/australia/race-result) |
+| Canada 2024 | [Starting grid](https://www.formula1.com/en/results/2024/races/1237/canada/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2024/races/1237/canada/qualifying) | [Classification](https://www.formula1.com/en/results/2024/races/1237/canada/race-result) |
+| Great Britain 2024 | [Starting grid](https://www.formula1.com/en/results/2024/races/1240/great-britain/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2024/races/1240/great-britain/qualifying) | [Classification](https://www.formula1.com/en/results/2024/races/1240/great-britain/race-result) |
 | Italy 2024 | [Starting grid](https://www.formula1.com/en/results/2024/races/1244/italy/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2024/races/1244/italy/qualifying) | [Classification](https://www.formula1.com/en/results/2024/races/1244/italy/race-result) |
 | Abu Dhabi 2024 | [Starting grid](https://www.formula1.com/en/results/2024/races/1252/abu-dhabi/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2024/races/1252/abu-dhabi/qualifying) | [Classification](https://www.formula1.com/en/results/2024/races/1252/abu-dhabi/race-result) |
 | Japan 2025 | [Starting grid](https://www.formula1.com/en/results/2025/races/1256/japan/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2025/races/1256/japan/qualifying) | [Classification](https://www.formula1.com/en/results/2025/races/1256/japan/race-result) |
@@ -35,8 +41,12 @@ We checked 100 driver-session pairs per event. We compared individual drivers wi
 ### New circuits
 
 - **Bahrain 2023.** OpenF1 returned HTTP 404 for `pit` in all five sessions. The overview lists these session keys in `unavailable_pit_sessions`. Treat `pit_events_available = false` as missing data. Five untimed first out laps lack both a timing start and a pit exit. The flag `estimated_start_first_motion` marks an estimate from the first moving sample after the session opened. These laps belong to Albon in FP1, Stroll and Bottas in FP2, Norris in FP3 and Tsunoda in qualifying. None is a selected best Q1 lap.
+- **Australia 2024.** Sargeant withdrew after FP2. Albon appears in the FP2 roster with no classification or lap records. His samples remain in `outside_laps`. Sainz's FP1 timing feed skips laps 3 and 4 and contains conflicting times for laps 1, 2 and 5. The three ambiguous records remain in `excluded_lap_records`. The 18 windows for laps 6–23 retain their original numbers.
+- **Canada 2024.** Doohan replaced Ocon for FP1. Russell's best Q1 lap includes two brake readings of 104 and one throttle reading of 104 in those same two samples. The raw values are preserved.
+- **Great Britain 2024.** Gasly qualified but did not start. His session data and Sargeant's Australian practice data are in `non_starters`. Neither entry has a target. Hadjar, Colapinto, Bearman and Doohan appear in `fp1_only_drivers`.
+- **Pit-lane starts.** The grid feature uses the published position for Zhou in Australia, Bottas and Zhou in Canada and Pérez in Great Britain. The first lap has no recorded start for Zhou in Australia or Pérez in Great Britain. The assembler uses the race control start for those two windows and marks them `start_from_race_control`.
 - **Italy 2024 and Japan 2025.** Antonelli in Monza and Hirakawa in Suzuka appear only in FP1 for these events. Each weekend contributes 20 race starters to the derived files. In Japan, Sainz qualified 12th and started 15th. Both positions are preserved.
-- **Qualifying restarts.** Race control recorded starts in the order Q1, Q1, Q2, Q3 in Bahrain and Q1, Q2, Q2, Q3 in Japan. The first Q2 start closes the Q1 window.
+- **Qualifying restarts.** Race control recorded starts in the order Q1, Q1, Q2, Q3 in Bahrain and Great Britain and Q1, Q2, Q2, Q3 in Japan. The first Q2 start closes the Q1 window.
 
 ### Abu Dhabi 2024 and 2025
 
@@ -104,7 +114,7 @@ The `timing` object contains lap and sector times. The `compound` field identifi
 4. Prevent leakage. Use only pre-start information. Assign `target` values 1–3 to podium finishers and 0 to all other starters. The Abu Dhabi 2023 reference order is VER, LEC, RUS. Exclude the current race data, final points and full-weekend summaries.
 5. Split whole events chronologically. Fit imputation, standardization and PCA on training events only. Compare the grid baseline with MLPs using context alone, engineered features, the full profile and PCA of the same profile. Measure winner accuracy, correct podium picks and exact P1–P3 order.
 
-Six races yield only six winners and 18 podium labels. Half the events took place at Yas Marina. This sample supports pipeline checks but is too small for a reliable estimate of generalization.
+Nine races yield nine winners and 27 podium labels. One third of the events took place at Yas Marina. This sample supports pipeline checks but is too small for a reliable estimate of generalization.
 
 ### Verify Abu Dhabi 2023 separately
 
