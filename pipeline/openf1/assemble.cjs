@@ -5,7 +5,11 @@ const ms=Date.parse,iso=t=>new Date(t).toISOString();
 const meta={}, common={};
 for(const [key,k] of Object.entries(keys)){
   const m=meta[key]={};
-  for(const e of ['drivers','session_result','laps','stints','pit','position'])m[e]=Object.groupBy(get(k,e),x=>x.driver_number);
+  m.pitAvailable=!config.unavailable_pit_sessions?.includes(k);
+  for(const e of ['drivers','session_result','laps','stints','pit','position']){
+    const data=e==='pit'&&!m.pitAvailable ? [] : get(k,e);
+    m[e]=Object.groupBy(data,x=>x.driver_number);
+  }
   assert.equal(Object.keys(m.drivers).length,20);
   common[key]={session_key:k,weather:get(k,'weather'),race_control:get(k,'race_control')};
 }
@@ -21,7 +25,6 @@ for(const [i,id] of ids.entries()){
   assert.equal(Math.round(meta.qualifying.session_result[id][0].duration[0]*1000),config.q1_ms_in_grid_order[i]);
 }
 const extras=Object.keys(meta.fp1.drivers).map(Number).filter(x=>!ids.includes(x));
-assert(extras.length>0);
 for(const [key,k] of Object.entries(keys)){
   if(key!=='fp1')assert.deepEqual(new Set(Object.keys(meta[key].drivers).map(Number)),new Set(ids));
   for(const e of ['car_data','location'])meta[key][e]=stream(k,e);
@@ -40,7 +43,8 @@ function buildSession(id,key){
   assert(source.slice(rows.length).every(x=>x.lap_duration==null));
   const stints=m.stints[id]??[],pit=m.pit[id]??[];
   const s={session_key:k,status:'participated',counts:counts(),classification:official,
-    stints,pit_events:pit,laps:[],position_updates:m.position[id]??[],outside_laps:[],excluded_lap_records:source.slice(rows.length)};
+    stints,pit_events:pit,...(!m.pitAvailable?{pit_events_available:false}:{}),
+    laps:[],position_updates:m.position[id]??[],outside_laps:[],excluded_lap_records:source.slice(rows.length)};
   const streams={},idx={telemetry:0,location:0};
   for(const [field,e] of [['telemetry','car_data'],['location','location']]){
     const raw=m[e][id];
@@ -68,12 +72,17 @@ function buildSession(id,key){
   let previous=-Infinity;
   for(const [i,r] of rows.entries()){
     assert.equal(r.lap_number,i+1);
-    const start=ms(r.date_start??pit.find(x=>x.lap_number===r.lap_number)?.date);
-    const next=ms(source[i+1]?.date_start);
-    const finish=r.lap_duration==null?NaN:start+Math.round(r.lap_duration*1000);
-    assert(Number.isFinite(start)&&start>=previous);
     const flags=[];
-    if(!r.date_start)flags.push('start_from_pit_event');
+    let start=ms(r.date_start??pit.find(x=>x.lap_number===r.lap_number)?.date);
+    const next=ms(source[i+1]?.date_start);
+    if(!Number.isFinite(start)&&i===0&&r.is_pit_out_lap&&r.lap_duration==null){
+      const green=ms(common[key].race_control.find(x=>x.message==='SESSION STARTED')?.date);
+      const moving=streams.telemetry.find(p=>p.speed>0&&ms(p.date)>=green&&ms(p.date)<next);
+      start=ms(moving?.date);
+      flags.push('estimated_start_first_motion');
+    }else if(!r.date_start)flags.push('start_from_pit_event');
+    const finish=r.lap_duration==null?NaN:start+Math.round(r.lap_duration*1000);
+    assert(Number.isFinite(start)&&start>=previous,'Invalid start '+[k,id,r.lap_number]);
     if(r.lap_duration==null)flags.push('no_official_duration');
     let end=next,method='next_start';
     if(Number.isFinite(finish)&&(!Number.isFinite(next)||next-finish>1000)){end=finish;method='start_plus_duration'}
@@ -127,10 +136,11 @@ function buildSession(id,key){
   assert.equal(s.counts.telemetry_in_laps+s.counts.telemetry_outside_laps,s.counts.telemetry);
   return s;
 }
-const event={year,round,meeting_key,grand_prix:'Abu Dhabi',circuit:'Yas Marina Circuit',dates};
-const officialBase='https://www.formula1.com/en/results/'+year+'/races/'+meeting_key+'/abu-dhabi/';
+const event={year,round,meeting_key,grand_prix:config.grand_prix,circuit:config.circuit,dates};
+const officialBase='https://www.formula1.com/en/results/'+year+'/races/'+meeting_key+'/'+config.slug+'/';
 const sources={api:'https://api.openf1.org/v1/',endpoints:['drivers','starting_grid','session_result','laps','stints','pit','position','weather','race_control','car_data','location'],official:officialBase+'race-result',grid:officialBase+'starting-grid',qualifying:officialBase+'qualifying'};
 const guide={
+  availability:'pit_events_available=false marks missing pit data. estimated_start_first_motion uses the first moving car sample after the session opens for an untimed initial out lap with no recorded start or pit exit.',
   example:'drivers[0].sessions.qualifying.laps[1].telemetry[0] is the first sample of the second qualifying lap for the driver on pole.',
   order:'drivers follows starting grid order. fp1_only_drivers lists drivers who took part only in FP1. shared_sessions holds weather and race control messages.',
   units:'Timestamps use UTC. Lap time and t_s are in seconds, speed in km/h and rpm in revolutions per minute. All original OpenF1 codes and unusual values are preserved, including brake and drs. Samples have not been interpolated.',
@@ -183,6 +193,7 @@ fs.writeFileSync('quality.json',JSON.stringify(issues));
 const stem=config.stem;
 const {drivers,fp1_only_drivers,...header}=root;
 const summary={event,totals:root.totals,by_session:root.by_session,drivers,fp1_only_drivers,quality_notes:issues.filter(a=>a[3].includes('no_telemetry')),note:'Each quality_notes row lists the session, driver number, lap, flags, method used to determine the end of the window, sample count and maximum gap in seconds.'};
+if(config.unavailable_pit_sessions)summary.unavailable_pit_sessions=config.unavailable_pit_sessions;
 fs.writeFileSync(stem+'_overview.json',JSON.stringify(summary,null,2)+'\n');
 const fd=fs.openSync(stem+'_full.json','w');
 const write=x=>fs.writeFileSync(fd,x);
@@ -191,6 +202,7 @@ for(const [i,f] of files.entries()){
   write(i===0?', "drivers": [\n':i===20?'\n], "fp1_only_drivers": [\n':',\n');
   write(fs.readFileSync(f));
 }
+if(!extras.length)write('], "fp1_only_drivers": [');
 write('], "shared_sessions": '+encode(common)+'\n}\n');
 fs.closeSync(fd);
 console.log(root.totals,fs.statSync(stem+'_full.json').size);

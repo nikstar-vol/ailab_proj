@@ -49,6 +49,53 @@ test('2024 Perez restored time is accepted, deleted or ambiguous laps are reject
   assert.throws(()=>selectQ1({...q,laps:[...q.laps,selected.lap]},83.559,11,messages),/Q1 car/);
 });
 
+test('qualifying restarts preserve the Q1 window at Bahrain and Suzuka', () => {
+  for (const [meeting,phases] of [[1141,[1,1,2,3]],[1256,[1,2,2,3]]]) {
+    const e = events.find(entry => entry.meeting_key===meeting);
+    const messages = JSON.parse(read(e.path+'/raw/'+e.keys.qualifying+'_race_control.json'));
+    assert.deepEqual(messages.filter(m=>m.message==='SESSION STARTED').map(m=>m.qualifying_phase),phases);
+    const q = JSON.parse(read(e.path+'/drivers/01_VER.json')).sessions.qualifying;
+    const selected = selectQ1(q,e.q1_ms_in_grid_order[0]/1000,1,messages);
+    assert.equal(selected.lap.segment,'Q1');
+    assert.throws(()=>selectQ1(q,e.q1_ms_in_grid_order[0]/1000,1,
+      messages.filter(m=>m.qualifying_phase!==2)));
+  }
+});
+
+test('Bahrain estimates only untimed first out laps with missing start times', () => {
+  const event = events.find(e=>e.meeting_key===1141);
+  const estimates = JSON.parse(read(event.path+'/quality.json'))
+    .filter(row=>row[3].split(',').includes('estimated_start_first_motion'));
+  assert.deepEqual(estimates.map(([session,car,lap])=>[session,car,lap].join('/')).sort(),
+    ['fp1/23/1','fp2/18/1','fp2/77/1','fp3/4/1','qualifying/22/1']);
+  const q = JSON.parse(read(event.path+'/drivers/14_TSU.json')).sessions.qualifying;
+  assert.equal(q.pit_events_available,false);
+  assert.equal(q.laps[0].timing.date_start,null);
+  assert.equal(q.laps[0].timing.lap_duration,null);
+  assert.equal(q.laps[0].matches_official_best,false);
+  assert(q.laps[0].telemetry[0].speed>0);
+});
+
+test('Monza FP2 reproduces the original Leclerc telemetry example', () => {
+  const event = events.find(e=>e.meeting_key===1244);
+  const lap = JSON.parse(read(event.path+'/drivers/04_LEC.json')).sessions.fp2.laps[9];
+  assert.equal(lap.lap_number,10);
+  assert.equal(lap.timing.lap_duration,80.892);
+  assert.equal(lap.telemetry.length,295);
+  assert.equal(new Set(lap.telemetry.map(p=>p.date)).size,295);
+  const speeds = lap.telemetry.map(p=>p.speed);
+  assert.deepEqual([Math.min(...speeds),Math.max(...speeds)],[72,347]);
+});
+
+test('driver identity persists across car numbers and grid penalties preserve qualifying position', () => {
+  const entries = derived('q1.csv').slice(1).map(line=>line.split(','));
+  const numbers = new Map(entries.filter(row=>row[2]==='jack_doohan').map(row=>[row[1],row[3]]));
+  assert.equal(numbers.get('1252'),'61');
+  assert.equal(numbers.get('1256'),'7');
+  const sainz = entries.find(row=>row[1]==='1256' && row[2]==='carlos_sainz');
+  assert.deepEqual(sainz.slice(6,8),['15','12']);
+});
+
 test('outcomes cannot enter features and unknown speed cannot become zero', () => {
   const id={meeting_key:1226,driver_id:'max_verstappen'};
   const pre={grid_position:1,qualifying_position:1};

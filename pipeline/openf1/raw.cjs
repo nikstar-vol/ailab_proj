@@ -1,6 +1,9 @@
 const fs=require('node:fs'), path=require('node:path'), assert=require('node:assert/strict');
-const config=require('../../config/events.json').find(e=>e.adapter==='yas'&&e.year===Number(process.argv[2]));
-assert(config,'Pass year 2024 or 2025');
+// Preserve the original year aliases for the two Abu Dhabi exports.
+const arg=Number(process.argv[2]);
+const meeting=({2024:1252,2025:1276})[arg]??arg;
+const config=require('../../config/events.json').find(e=>e.adapter==='standard'&&e.meeting_key===meeting);
+assert(config,'Pass a registered OpenF1 meeting key');
 process.chdir(path.join(__dirname,'../..',config.path));
 const load=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 const get=(k,e)=>load('raw/'+k+'_'+e+'.json');

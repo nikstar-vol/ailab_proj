@@ -1,6 +1,6 @@
 # Predicting the Formula 1 podium with an MLP and PCA
 
-> **Historical research proposal.** This document preserves the original Monza example, proposed data layout and tentative season split. The [current research notes](session.md) supersede those choices. The working dataset covers Abu Dhabi 2023–2025, uses uncompressed event exports and identifies rows by `(meeting_key, driver_id)`. The 2026 season is outside the current scope.
+> **Historical research proposal.** This document preserves the original Monza example, proposed data layout and tentative season split. The [current research notes](session.md) supersede those choices. The working dataset covers six weekends in 2023–2025, uses uncompressed event exports and identifies rows by `(meeting_key, driver_id)`. The 2026 season is outside the current scope.
 
 ## Research question
 
@@ -62,7 +62,7 @@ The original project notes reported the following observations.
 
 Official records include [FP2](https://www.formula1.com/en/results/2024/races/1244/italy/practice/2), the [starting grid](https://www.formula1.com/en/results/2024/races/1244/italy/starting-grid) and the [race result](https://www.formula1.com/en/results/2024/races/1244/italy/race-result).
 
-The original description mentioned `Monza_2024.ipynb` and `Monza_2024_FP2_LEC_lap10.json`. Neither file was present in the working directory at the end of that session. Reproducing the checks requires recovering those files or collecting the data again.
+The original description mentioned `Monza_2024.ipynb` and `Monza_2024_FP2_LEC_lap10.json`. Neither file was present in the working directory at the end of that session. The subsequent Italy 2024 download reproduced the FP2 counts, lap time, 295 unique timestamps and speed range. The lap is available in `data/events/2024/italy/drivers/04_LEC.json` at `sessions.fp2.laps[9]`.
 
 ## 3. Proposed historical data layout
 
@@ -226,7 +226,8 @@ To assess overfitting, plot training and validation loss by epoch and compare th
 ## 8. Original research checklist
 
 - [ ] Check access to one qualifying session per season from 2018 onward. Record coverage and reasons for missing data, then extend the checks to all events.
-- [ ] Recover Leclerc’s FP2 example at Monza. Compare original speed and braking signals with 50-, 100- and 200-point profiles.
+- [x] Recover Leclerc’s FP2 example at Monza.
+- [ ] Compare original speed and braking signals with 50-, 100- and 200-point profiles.
 - [ ] Identify the best valid Q1 laps for all 20 drivers at Monza 2024. Check boundaries, gaps and DRS decoding.
 - [ ] Set rules for missing laps, nonstandard weekends and DNS. Agree on shared features and units.
 - [ ] Build 20 Monza cards and a separate target table. Verify keys and pre-start availability of every feature. Reproduce the grid baseline.

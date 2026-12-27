@@ -15,9 +15,12 @@ function selectQ1(qualifying, official, driverNumber, messages) {
   assert(Number.isFinite(official) && official > 0);
   const start = Date.parse(lap.window.start_utc);
   const end = Date.parse(lap.window.end_utc);
-  const starts = messages.filter(m => m.message === 'SESSION STARTED');
-  assert.deepEqual(starts.map(m => m.qualifying_phase), [1,2,3]);
-  assert(start >= Date.parse(starts[0].date) && start < Date.parse(starts[1].date));
+  const starts = messages.filter(m => m.message === 'SESSION STARTED')
+    .sort((a,b) => Date.parse(a.date)-Date.parse(b.date));
+  // A restart after a red flag repeats the current phase.
+  const phases = starts.map(m => m.qualifying_phase);
+  assert.deepEqual(phases.filter((phase,i) => phase !== phases[i-1]), [1,2,3]);
+  assert(start >= Date.parse(starts[0].date) && start < Date.parse(starts[phases.indexOf(2)].date));
   assert(end > start && end - start === Math.round(lap.window.duration_s * 1000));
   for (const stream of [lap.telemetry, lap.location]) {
     assert(stream.length > 0);
@@ -118,7 +121,7 @@ function build(events) {
     }
     assert.deepEqual(missing, expected.missing);
     assert.deepEqual(podium, expected.podium);
-    console.log(year, 'Q1', overview.drivers.length-missing.length, 'podium', podium.join('/'));
+    console.log(year, overview.event.grand_prix, 'Q1', overview.drivers.length-missing.length, 'podium', podium.join('/'));
   }
   return {'q1.csv':csv(index),'features.csv':csv(cards),'targets.csv':csv(answers),
     'q1_samples.jsonl':samples.map(row => JSON.stringify(row)).join('\n')+'\n'};

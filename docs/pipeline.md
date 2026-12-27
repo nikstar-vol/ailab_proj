@@ -1,6 +1,6 @@
 # Local data and pipeline guide
 
-The [project overview](../README.md) describes the research questions. This guide covers the local files and commands used to reproduce the Abu Dhabi dataset.
+The [project overview](../README.md) describes the research questions. This guide covers the local files and commands used to reproduce the six-weekend dataset.
 
 ## Required files
 
@@ -17,11 +17,11 @@ data/events/2023/abu_dhabi/
 └── raw/
 ```
 
-Repeat this layout for 2024 and 2025 using their own filenames. The build reads the overview, driver files and qualifying race control messages. Full verification also needs the full event JSON and original downloads. The 2023 adapter assumes an existing local export. There is no single download command for all three weekends.
+Repeat this layout for each event with its own filenames. The build reads the overview, driver files and qualifying race control messages. Full verification also needs the full event JSON and original downloads. Abu Dhabi 2023 requires its existing local export.
 
 ## Run the pipeline
 
-All four commands work offline without installing packages. With the local exports in place, use this command to verify all three weekends, regenerate the derived files and run the tests.
+All four commands work offline without installing packages. With the local exports in place, use this command to verify all registered weekends, regenerate the derived files and run the tests.
 
 ```sh
 node pipeline/run.cjs all
@@ -49,19 +49,31 @@ Open the Q1 inventory (`data/derived/q1.csv`) to find a driver, lap time, lap nu
 
 For example, look up `1226` and `max_verstappen`. Verstappen completed lap 2 in 84.160 s in Q1 in 2023. The lap has 326 car samples and 323 location records. Match the two streams by UTC timestamp.
 
-Logan Sargeant had no official Q1 time that year. His qualifying position, lap time and speed fields are blank, `q1_missing = 1` and `profile = null`. The files also preserve raw code 104 for George Russell in 2024 and Kimi Antonelli in 2025.
+Logan Sargeant had no official Q1 time at Abu Dhabi 2023. His qualifying position, lap time and speed fields are blank, `q1_missing = 1` and `profile = null`. The files also preserve raw code 104 for George Russell in 2024 and Kimi Antonelli in 2025 at Abu Dhabi. The independent `preprocessing/input/` snapshot still covers the three Abu Dhabi events.
 
 ## How the pipeline builds each row
 
 1. Process events in [registry order](../config/events.json). Read the `drivers` array in each overview and exclude `fp1_only_drivers`. Resolve each name through the [driver registry](../config/drivers.json). Review new spellings before assigning an ID.
-2. Select the qualifying lap where `segment === "Q1"` and `matches_official_best === true`. Check the official time, qualifying phase, UTC boundaries, samples, deletions and reinstatements. For instance, race control reinstated Sergio Pérez’s 83.559 s lap in 2024.
+2. Select the qualifying lap where `segment === "Q1"` and `matches_official_best === true`. Check the official time, qualifying phase, UTC boundaries, samples, deletions and reinstatements. A repeated start of the same phase keeps its number. Q1 ends at the first Q2 start even after a restart in Q1 (Bahrain 2023) or Q2 (Japan 2025).
 3. Build pre-race features and labels separately. The prediction cutoff falls after publication of the grid and before the race starts. Exclude the current race result, points, race telemetry and full-weekend summaries from the features.
 4. Check that each output has the same unique keys and that the feature columns match the approved list.
 
 ## Adding another event
 
-Create a folder under `data/events/<year>/<event>/` and register a unique `meeting_key`. Check session formats, starter counts, grid penalties, pit-lane starts, non-starters and official classifications. Extend the adapter and regression tests for any new formats. The current scripts assume 20 starters per race at Yas Marina.
+Create a folder under `data/events/<year>/<event>/` and register a unique `meeting_key`. Check session formats, starter counts, grid penalties, pit-lane starts, non-starters and official classifications. Extend the adapter and regression tests for any new formats. The current scripts assume three practice sessions, qualifying and a race with 20 starters.
 
-The [downloader](../pipeline/openf1/download.cjs) and [assembler](../pipeline/openf1/assemble.cjs) cover Abu Dhabi 2024 and 2025. The [2023 scripts](../pipeline/openf1/legacy2023/) handle a different raw layout. Assemblers overwrite event exports. Some 2023 batch and individual files in `raw/` overlap, and the archived Verstappen example is already in the combined dataset.
+Use meeting keys with the [downloader](../pipeline/openf1/download.cjs) and [assembler](../pipeline/openf1/assemble.cjs). The following example downloads missing batches for Bahrain 2023, Italy 2024 and Japan 2025, then rebuilds and verifies Bahrain only. Assembly overwrites the selected event's exports. Follow the [OpenF1 download rules](../AGENTS.md#openf1-download-rules).
+
+```sh
+node pipeline/openf1/download.cjs 1141 1244 1256
+node --max-old-space-size=7000 pipeline/openf1/assemble.cjs 1141
+node --max-old-space-size=7000 pipeline/openf1/verify.cjs 1141
+```
+
+After a timeout, rerun the download with a smaller batch size, for example `node pipeline/openf1/download.cjs 1141 1244 1256 --batch-size=3`. The downloader checks the saved ranges against the session roster and requests only uncovered drivers. Race batches always contain at most five drivers. The option limits telemetry and location requests only.
+
+Abu Dhabi 2024 and 2025 use meeting keys `1252` and `1276`. The [Abu Dhabi 2023 scripts](../pipeline/openf1/legacy2023/) handle a different raw layout with overlapping batch and individual files. The archived Verstappen example is already in that export.
+
+For Bahrain 2023, OpenF1 returned no pit records for any session. A driver session with `pit_events_available = false` has unknown pit activity. The flag `estimated_start_first_motion` marks an untimed first out lap whose window starts at the first moving telemetry sample because both the timing start and pit exit are unavailable.
 
 The next proposed experiment compares distance grids of 50, 100 and 200 points. For evaluation on unseen races, split whole events chronologically. Fit imputation, scaling and PCA on training events only.

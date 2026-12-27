@@ -1,13 +1,37 @@
 [
   {
+    "year":2023,"meeting_key":1141,"round":1,"dates":["2023-03-03","2023-03-04","2023-03-05"],
+    "path":"data/events/2023/bahrain","stem":"Bahrain_2023","adapter":"standard",
+    "grand_prix":"Bahrain","circuit":"Bahrain International Circuit","slug":"bahrain",
+    "unavailable_pit_sessions":[7765,7766,7767,7768,7953],
+    "expected":{"laps":2555,"telemetry":2255560,"location":2296740,"missing":[],"podium":["VER","PER","ALO"]},
+    "keys":{"fp1":7765,"fp2":7766,"fp3":7767,"qualifying":7768,"race":7953},
+    "grid":[1,11,16,55,14,63,44,18,31,27,4,77,24,22,23,2,20,81,21,10],
+    "q1_ms_in_grid_order":[91295,91479,91094,90993,91158,91057,91543,91184,91508,91204,91652,91504,91615,91400,91461,91652,91892,92101,92121,92181],
+    "classified":[1,11,14,55,44,18,63,77,10,23,22,2,20,21,27,24,4],
+    "race_laps_in_grid_order":[57,57,39,57,57,57,57,57,41,56,55,57,56,57,57,56,56,13,56,57]
+  },
+  {
     "year":2023,"meeting_key":1226,"round":22,"dates":["2023-11-24","2023-11-25","2023-11-26"],
     "path":"data/events/2023/abu_dhabi","stem":"Abu_Dhabi_2023","adapter":"legacy2023",
     "keys":{"fp1":9190,"fp2":9191,"fp3":9192,"qualifying":9193,"race":9197},
     "expected":{"laps":2625,"telemetry":2123827,"location":2186302,"missing":["SAR"],"podium":["VER","LEC","RUS"]}
   },
   {
+    "year":2024,"meeting_key":1244,"round":16,"dates":["2024-08-30","2024-08-31","2024-09-01"],
+    "path":"data/events/2024/italy","stem":"Italy_2024","adapter":"standard",
+    "grand_prix":"Italy","circuit":"Autodromo Nazionale Monza","slug":"italy",
+    "expected":{"laps":2553,"telemetry":1998160,"location":2080520,"missing":[],"podium":["LEC","PIA","NOR"]},
+    "keys":{"fp1":9583,"fp2":9584,"fp3":9585,"qualifying":9586,"race":9590},
+    "grid":[4,81,63,16,55,44,1,11,23,27,14,3,20,10,31,22,18,43,77,24],
+    "q1_ms_in_grid_order":[79911,80076,80169,80074,80149,80477,80226,80598,80542,80781,80617,80901,80856,80748,80764,80945,81013,81061,81101,81445],
+    "classified":[16,81,4,55,44,1,63,11,23,20,14,43,3,31,10,77,27,24,18],
+    "race_laps_in_grid_order":[53,53,53,53,53,53,53,53,53,52,53,53,53,52,52,7,52,53,52,52]
+  },
+  {
     "year":2024,"meeting_key":1252,"round":24,"dates":["2024-12-06","2024-12-07","2024-12-08"],
-    "path":"data/events/2024/abu_dhabi","stem":"Abu_Dhabi_2024","adapter":"yas",
+    "path":"data/events/2024/abu_dhabi","stem":"Abu_Dhabi_2024","adapter":"standard",
+    "grand_prix":"Abu Dhabi","circuit":"Yas Marina Circuit","slug":"abu-dhabi",
     "expected":{"laps":2614,"telemetry":2095973,"location":2161855,"missing":[],"podium":["NOR","SAI","LEC"]},
     "keys":{"fp1":9461,"fp2":9656,"fp3":9657,"qualifying":9658,"race":9662},
     "grid":[4,81,55,1,10,63,27,14,77,11,22,30,18,20,24,44,61,23,16,43],
@@ -16,8 +40,20 @@
     "race_laps_in_grid_order":[58,58,58,58,58,58,58,58,30,0,57,55,57,57,57,58,57,57,58,26]
   },
   {
+    "year":2025,"meeting_key":1256,"round":3,"dates":["2025-04-04","2025-04-05","2025-04-06"],
+    "path":"data/events/2025/japan","stem":"Japan_2025","adapter":"standard",
+    "grand_prix":"Japan","circuit":"Suzuka International Racing Course","slug":"japan",
+    "expected":{"laps":2409,"telemetry":2016880,"location":2068680,"missing":[],"podium":["VER","NOR","PIA"]},
+    "keys":{"fp1":9999,"fp2":10000,"fp3":10001,"qualifying":10002,"race":10006},
+    "grid":[1,4,81,16,63,12,6,44,23,87,10,14,30,22,55,27,5,31,7,18],
+    "q1_ms_in_grid_order":[87943,87845,87687,87920,87843,87968,88278,87942,88218,88228,88186,88337,88554,87967,88209,88570,88622,88696,88877,89271],
+    "classified":[1,4,81,16,63,12,44,6,23,87,14,22,10,55,7,27,30,31,5,18],
+    "race_laps_in_grid_order":[53,53,53,53,53,53,53,53,53,53,53,53,53,53,53,53,53,53,53,52]
+  },
+  {
     "year":2025,"meeting_key":1276,"round":24,"dates":["2025-12-05","2025-12-06","2025-12-07"],
-    "path":"data/events/2025/abu_dhabi","stem":"Abu_Dhabi_2025","adapter":"yas",
+    "path":"data/events/2025/abu_dhabi","stem":"Abu_Dhabi_2025","adapter":"standard",
+    "grand_prix":"Abu Dhabi","circuit":"Yas Marina Circuit","slug":"abu-dhabi",
     "expected":{"laps":2884,"telemetry":2064500,"location":2109480,"missing":[],"podium":["VER","PIA","NOR"]},
     "keys":{"fp1":9832,"fp2":9833,"fp3":9834,"qualifying":9835,"race":9839},
     "grid":[1,4,81,63,16,14,5,31,6,22,87,55,30,12,18,44,23,27,10,43],

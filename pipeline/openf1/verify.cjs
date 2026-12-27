@@ -3,6 +3,16 @@ const {config,load,get,stream}=require('./raw.cjs');
 const {keys,year}=config;
 const stem=config.stem;
 const root=load(stem+'_full.json'),brief=load(stem+'_overview.json');
+assert.equal(root.event.meeting_key,config.meeting_key);
+assert.equal(root.event.circuit,config.circuit);
+assert.deepEqual(root.event,brief.event);
+assert.deepEqual(brief.unavailable_pit_sessions,config.unavailable_pit_sessions);
+for(const [i,d] of root.drivers.entries()){
+  assert.equal(d.pre_race.grid_position,i+1);
+  assert.equal(Math.round(d.pre_race.qualifying_seconds.Q1*1000),config.q1_ms_in_grid_order[i]);
+  assert.equal(d.result.finish_position,config.classified.indexOf(d.driver.driver_number)+1||null);
+  assert.equal(d.result.laps_completed,config.race_laps_in_grid_order[i]);
+}
 assert.deepEqual(root.totals,brief.totals);
 assert.deepEqual(root.by_session,brief.by_session);
 assert.deepEqual(root.drivers.map(d=>d.driver.driver_number),config.grid);
@@ -21,10 +31,14 @@ for(const [key,k] of Object.entries(keys)) {
   const shared=root.shared_sessions[key];
   for(const e of ['weather','race_control'])assert.deepEqual(shared[e],get(k,e),e);
   const rawLaps=Object.groupBy(get(k,'laps'),l=>l.driver_number);
+  const pitAvailable=!config.unavailable_pit_sessions?.includes(k);
+  const pits=pitAvailable?Object.groupBy(get(k,'pit'),p=>p.driver_number):{};
   for(const d of present) {
     const s=d.sessions[key],id=d.driver.driver_number;
     sessions++;
     assert.equal(s.session_key,k);
+    assert.equal(s.pit_events_available??true,pitAvailable);
+    assert.deepEqual(s.pit_events,pits[id]??[]);
     assert.equal(s.laps.length,s.classification.number_of_laps);
     assert.equal(s.laps.length+s.excluded_lap_records.length,rawLaps[id].length);
     excluded+=s.excluded_lap_records.length;
@@ -61,5 +75,5 @@ assert.equal(sessions,100);
 assert.equal(laps,root.totals.laps);
 assert.equal(samples,root.totals.telemetry);
 assert.equal(coords,root.totals.location);
-assert.deepEqual(empty,[]);
-console.log({year,sessions,laps,samples,coords,excluded,empty});
+console.log({year,meeting:config.meeting_key,sessions,laps,samples,coords,excluded,empty});
+assert.deepEqual(empty,config.expected.empty_windows??[]);

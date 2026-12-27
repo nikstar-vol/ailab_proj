@@ -1,32 +1,44 @@
-# Formula 1 research notes · Abu Dhabi 2023–2025
+# Formula 1 research notes · 2023–2025
 
-**Manual preprocessing.** The [independent workspace](../preprocessing/README.md) is reserved for the user’s own preprocessing code. Only the Q1 inventory and samples were copied into `preprocessing/input/`. Scripts belong in `src/` and results in `output/` within that workspace. The main pipeline leaves these copies unchanged.
+**Manual preprocessing.** The [independent workspace](../preprocessing/README.md) is reserved for the user’s own preprocessing code. The Q1 inventory and samples in `preprocessing/input/` are a snapshot of the 60 Abu Dhabi entries. The main pipeline leaves these copies unchanged. Use `data/derived/` for the expanded sample.
 
-**Current status.** We verified three weekends at Yas Marina and built baseline driver features (`data/derived/features.csv`), targets (`data/derived/targets.csv`), the Q1 inventory (`data/derived/q1.csv`) and Q1 samples (`data/derived/q1_samples.jsonl`). All four files share 60 keys. We found telemetry for 59 official best Q1 laps. Logan Sargeant had no official time in 2023. His row has `q1_missing = 1`, empty time and speed fields and a `null` profile. Interpolation, PCA and MLP training are still pending.
+**Current status.** Six weekends at four circuits contribute 120 starts to the baseline driver features (`data/derived/features.csv`), targets (`data/derived/targets.csv`), Q1 inventory (`data/derived/q1.csv`) and Q1 samples (`data/derived/q1_samples.jsonl`). We found telemetry for 119 official best Q1 laps. Logan Sargeant had no official Q1 time in Abu Dhabi 2023. His row has `q1_missing = 1`, empty time and speed fields and a `null` profile. Interpolation, PCA and MLP training are still pending.
 
 **Project migration.** The event exports moved to `data/events/`, the initial Verstappen experiment to `archive/` and the scripts to `pipeline/`. Checksums of the four data collections matched before and after the move, covering 491 files excluding scripts. All 60 rows of the original Q1 inventory retained their values. Paths changed and `driver_id` was added. A subsequent English translation updated the explanatory text in the exports and generators. See the [pipeline guide](pipeline.md) for commands and output schemas.
 
 ## Weekend coverage
 
-| Event overview | Laps | Car samples | Location records | Official best Q1 laps | Car samples per best Q1 lap |
+| Event (meeting key) | Laps | Car samples | Location records | Official best Q1 laps | Car samples per best Q1 lap |
 |---|---:|---:|---:|---:|---:|
-| 2023 | 2,625 | 2,123,827 | 2,186,302 | 19 | 312–326 |
-| 2024 | 2,614 | 2,095,973 | 2,161,855 | 20 | 307–324 |
-| 2025 | 2,884 | 2,064,500 | 2,109,480 | 20 | 299–323 |
-| **Total** | **8,123** | **6,284,300** | **6,457,637** | **59** | **299–326** |
+| Bahrain 2023 (1141) | 2,555 | 2,255,560 | 2,296,740 | 20 | 345–359 |
+| Abu Dhabi 2023 (1226) | 2,625 | 2,123,827 | 2,186,302 | 19 | 312–326 |
+| Italy 2024 (1244) | 2,553 | 1,998,160 | 2,080,520 | 20 | 291–312 |
+| Abu Dhabi 2024 (1252) | 2,614 | 2,095,973 | 2,161,855 | 20 | 307–324 |
+| Japan 2025 (1256) | 2,409 | 2,016,880 | 2,068,680 | 20 | 314–339 |
+| Abu Dhabi 2025 (1276) | 2,884 | 2,064,500 | 2,109,480 | 20 | 299–323 |
+| **Total** | **15,640** | **12,554,900** | **12,903,577** | **119** | **291–359** |
 
 Each weekend includes FP1, FP2, FP3, qualifying and the race. Totals include FP1-only participants and samples outside lap windows. The Q1 inventory covers race starters only. Its `file` field is relative to the project root. `q1_lap` is the qualifying lap number. `window_delta_ms` is the window duration minus the official lap time in milliseconds.
 
-The Q1 inventory excludes race results. All four files use the composite key `(meeting_key, driver_id)`. The [driver registry](../config/drivers.json) has 27 persistent local IDs. For example, Hamilton retains the same ID at Mercedes and Ferrari.
+The Q1 inventory excludes race results. All four files use the composite key `(meeting_key, driver_id)`. The [driver registry](../config/drivers.json) has 28 persistent local IDs. Jack Doohan retains the same ID with car 61 in Abu Dhabi 2024 and car 7 in Japan 2025. Nyck de Vries joins the sample in Bahrain 2023.
 
-For both 2024 and 2025, we checked all 100 driver-session pairs per event. We compared individual drivers with the full JSON and both sample streams with the [OpenF1](https://openf1.org/docs/) downloads. Every included lap in those two weekends has both streams. We checked starting positions, Q1 times, race classifications and lap counts against official Formula 1 records.
+We checked 100 driver-session pairs per event. We compared individual drivers with the full JSON and both sample streams with the [OpenF1](https://openf1.org/docs/) downloads. The [event registry](../config/events.json) stores session keys and reference values for starting positions, Q1 times, race classifications and lap counts. The following official Formula 1 records cover the standard adapter. Abu Dhabi 2023 has a separate section below.
 
-| Year | Grid | Qualifying | Race |
+| Event | Grid | Qualifying | Race |
 |---|---|---|---|
-| 2024 | [Starting grid](https://www.formula1.com/en/results/2024/races/1252/abu-dhabi/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2024/races/1252/abu-dhabi/qualifying) | [Classification](https://www.formula1.com/en/results/2024/races/1252/abu-dhabi/race-result) |
-| 2025 | [Starting grid](https://www.formula1.com/en/results/2025/races/1276/abu-dhabi/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2025/races/1276/abu-dhabi/qualifying) | [Classification](https://www.formula1.com/en/results/2025/races/1276/abu-dhabi/race-result) |
+| Bahrain 2023 | [Starting grid](https://www.formula1.com/en/results/2023/races/1141/bahrain/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2023/races/1141/bahrain/qualifying) | [Classification](https://www.formula1.com/en/results/2023/races/1141/bahrain/race-result) |
+| Italy 2024 | [Starting grid](https://www.formula1.com/en/results/2024/races/1244/italy/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2024/races/1244/italy/qualifying) | [Classification](https://www.formula1.com/en/results/2024/races/1244/italy/race-result) |
+| Abu Dhabi 2024 | [Starting grid](https://www.formula1.com/en/results/2024/races/1252/abu-dhabi/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2024/races/1252/abu-dhabi/qualifying) | [Classification](https://www.formula1.com/en/results/2024/races/1252/abu-dhabi/race-result) |
+| Japan 2025 | [Starting grid](https://www.formula1.com/en/results/2025/races/1256/japan/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2025/races/1256/japan/qualifying) | [Classification](https://www.formula1.com/en/results/2025/races/1256/japan/race-result) |
+| Abu Dhabi 2025 | [Starting grid](https://www.formula1.com/en/results/2025/races/1276/abu-dhabi/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2025/races/1276/abu-dhabi/qualifying) | [Classification](https://www.formula1.com/en/results/2025/races/1276/abu-dhabi/race-result) |
 
-The [event registry](../config/events.json) stores reference values and session keys.
+### New circuits
+
+- **Bahrain 2023.** OpenF1 returned HTTP 404 for `pit` in all five sessions. The overview lists these session keys in `unavailable_pit_sessions`. Treat `pit_events_available = false` as missing data. Five untimed first out laps lack both a timing start and a pit exit. The flag `estimated_start_first_motion` marks an estimate from the first moving sample after the session opened. These laps belong to Albon in FP1, Stroll and Bottas in FP2, Norris in FP3 and Tsunoda in qualifying. None is a selected best Q1 lap.
+- **Italy 2024 and Japan 2025.** Antonelli in Monza and Hirakawa in Suzuka appear only in FP1 for these events. Each weekend contributes 20 race starters to the derived files. In Japan, Sainz qualified 12th and started 15th. Both positions are preserved.
+- **Qualifying restarts.** Race control recorded starts in the order Q1, Q1, Q2, Q3 in Bahrain and Q1, Q2, Q2, Q3 in Japan. The first Q2 start closes the Q1 window.
+
+### Abu Dhabi 2024 and 2025
 
 - **Pérez, 2024.** Race control deleted and later reinstated his 83.559 s Q1 time. The CSV marks `reinstated = 1`. He started the race and retired on lap 1 with zero completed laps. His target is 0 and his race samples are in `outside_laps`. The incomplete laps of Pérez, Bottas, Colapinto and Lawson remain in `excluded_lap_records`.
 - **Russell, 2024, and Antonelli, 2025.** Code 104 appeared in throttle or brake on their best Q1 laps, in one and four samples respectively. Both laps carry the `raw_control_over_100` flag. The original values are intact. Decide how to handle them before interpolation.
@@ -36,14 +48,14 @@ The [event registry](../config/events.json) stores reference values and session 
 
 Run `node pipeline/run.cjs check` from the project root to check derived outputs without writing files. Run `node pipeline/run.cjs all` to verify the event exports, regenerate derived files and test them. Both commands work offline. Full verification uses a separate process for each event.
 
-The [downloader](../pipeline/openf1/download.cjs) and [assembler](../pipeline/openf1/assemble.cjs) cover Abu Dhabi 2024 and 2025. They run separately. Assembly overwrites the event exports. The 2023 event has its own scripts.
+The [downloader](../pipeline/openf1/download.cjs) and [assembler](../pipeline/openf1/assemble.cjs) accept meeting keys. They run separately. Assembly overwrites the selected event's exports. Abu Dhabi 2023 has its own scripts.
 
 ## Research questions
 
 1. **Telemetry and pace.** How do braking, acceleration and cornering relate to lap time? Start with Verstappen and Pérez at the same circuit. Account for tyre compound, tyre age, session and flags. These observations alone cannot separate driver effects from car setup.
 2. **Podium prediction.** Once the starting grid is published, predict three distinct drivers in P1–P3 order. Does telemetry improve on the starting grid baseline? Does PCA reduce MLP overfitting?
 
-Use Abu Dhabi 2023 to validate the processing steps and compare results at the same circuit in 2024 and 2025. The current collection covers only Yas Marina. The **2026 season is out of scope**. Telemetry availability for 2018–2022 remains unconfirmed. Retain drivers regardless of team strength or starting position.
+Use Abu Dhabi 2023 to validate the processing steps and compare results at the same circuit in 2024 and 2025. Use Sakhir, Monza and Suzuka to check how those steps handle different lap lengths and track layouts. The **2026 season is out of scope**. Telemetry availability for 2018–2022 remains unconfirmed. Retain drivers regardless of team strength or starting position.
 
 ## Abu Dhabi 2023
 
@@ -88,13 +100,13 @@ The `timing` object contains lap and sector times. The `compound` field identifi
 
 1. Use the Q1 inventory. Selection already checks `segment === "Q1"` and `matches_official_best === true`. Keep Sargeant’s missing values and `q1_missing = 1`. The imputation strategy remains open.
 2. Test the method on Verstappen and Pérez. Integrate speed over time, normalize distance and compare the original curves with 50-, 100- and 200-point grids. Check brake and DRS codes, unusual throttle values and preservation of braking zones.
-3. Compare profiles with baseline features. Verstappen’s 2023 row includes grid and qualifying positions, Q1 time of 84.160 s and speeds from 66 to 331 km/h. A candidate profile uses 200 points × 6 channels = 1,200 values plus context. The resolution is provisional.
-4. Prevent leakage. Use only pre-start information. Assign `target` values 1–3 to podium finishers and 0 to all other starters. The 2023 reference order is VER, LEC, RUS. Exclude the current race data, final points and full-weekend summaries.
-5. After validating the method at Yas Marina, add other tracks. Split whole events chronologically. Fit imputation, standardization and PCA on training events only. Compare the grid baseline with MLPs using context alone, engineered features, the full profile and PCA of the same profile. Measure winner accuracy, correct podium picks and exact P1–P3 order.
+3. Compare profiles with baseline features. Verstappen’s Abu Dhabi 2023 row includes grid and qualifying positions, Q1 time of 84.160 s and speeds from 66 to 331 km/h. A candidate profile uses 200 points × 6 channels = 1,200 values plus context. The resolution is provisional.
+4. Prevent leakage. Use only pre-start information. Assign `target` values 1–3 to podium finishers and 0 to all other starters. The Abu Dhabi 2023 reference order is VER, LEC, RUS. Exclude the current race data, final points and full-weekend summaries.
+5. Split whole events chronologically. Fit imputation, standardization and PCA on training events only. Compare the grid baseline with MLPs using context alone, engineered features, the full profile and PCA of the same profile. Measure winner accuracy, correct podium picks and exact P1–P3 order.
 
-Three races at one track support checks across seasons. Evaluating performance at other circuits requires more events.
+Six races yield only six winners and 18 podium labels. Half the events took place at Yas Marina. This sample supports pipeline checks but is too small for a reliable estimate of generalization.
 
-### Verify 2023 separately
+### Verify Abu Dhabi 2023 separately
 
 From the project root, run the local verifier without downloading data again.
 
@@ -102,4 +114,4 @@ From the project root, run the local verifier without downloading data again.
 node --max-old-space-size=7000 .\pipeline\openf1\legacy2023\verify.cjs
 ```
 
-Expect 100 driver-session pairs, 2,625 laps and four empty windows for car 3 in session 9191. The [splitter](../pipeline/openf1/legacy2023/split.cjs), [assembler](../pipeline/openf1/legacy2023/assemble.cjs) and [verifier](../pipeline/openf1/legacy2023/verify.cjs) are specific to this weekend. A general downloader for other events remains future work.
+Expect 100 driver-session pairs, 2,625 laps and four empty windows for car 3 in session 9191. The [splitter](../pipeline/openf1/legacy2023/split.cjs), [assembler](../pipeline/openf1/legacy2023/assemble.cjs) and [verifier](../pipeline/openf1/legacy2023/verify.cjs) are specific to this weekend.

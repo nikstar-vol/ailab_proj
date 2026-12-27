@@ -25,9 +25,9 @@ for (const event of events) {
     assert.equal(overview.totals[field], expected[field], folder+' '+field);
   }
   if (command === 'verify' || command === 'all') {
-    assert(['legacy2023','yas'].includes(adapter), 'Unknown source verifier for '+folder);
+    assert(['legacy2023','standard'].includes(adapter), 'Unknown source verifier for '+folder);
     const args = adapter === 'legacy2023' ? ['pipeline/openf1/legacy2023/verify.cjs']
-      : ['pipeline/openf1/verify.cjs', String(year)];
+      : ['pipeline/openf1/verify.cjs', String(meeting_key)];
     console.log('Verifying source data', folder);
     runNode(['--max-old-space-size=7000', ...args]);
   }

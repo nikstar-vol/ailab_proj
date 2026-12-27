@@ -1,6 +1,6 @@
 # Formula 1 · Building a driver card from telemetry
 
-> This earlier design uses Monza 2024 to illustrate feature engineering. The [current Abu Dhabi pipeline](../README.md) uses a smaller set of features and the key `(meeting_key, driver_id)`. The examples below retain the original proposal.
+> This earlier design uses Monza 2024 to illustrate feature engineering. The [current pipeline](../README.md) uses a smaller set of features and the key `(meeting_key, driver_id)`. The examples below retain the original proposal.
 
 A **driver card** records a driver’s identity and numerical features available before a specific race. Each card occupies one row in the final table. A Grand Prix with 20 entrants produces 20 rows. The same drivers receive new cards at the next event.
 
@@ -64,7 +64,7 @@ Use a separate prefix for each session. For example, `fp2_best_lap_s` and `q1_be
 
 ## Proposed features for the first experiment
 
-Use each driver’s **best valid lap in the first qualifying segment (Q1)**. The earlier Monza check found Q1 times for all 20 drivers. Telemetry coverage for each lap still needs verification. The FP2 example above illustrates the calculations.
+Use each driver’s **best valid lap in the first qualifying segment (Q1)**. The Monza 2024 export includes telemetry and location samples for all 20 official best Q1 laps. The FP2 example above illustrates the calculations.
 
 | Feature | Calculation |
 |---|---|
