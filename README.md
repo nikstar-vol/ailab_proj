@@ -2,6 +2,37 @@
 
 Can a driver’s best lap in the first qualifying session (Q1) improve a podium prediction based on the starting grid? This project also asks whether principal component analysis (PCA) reduces overfitting in a multilayer perceptron (MLP) trained on lap profiles.
 
+## How the data flows
+
+Cloning this repository gives you the code, event list and documentation. The race data comes separately from [OpenF1](https://openf1.org/docs/) and stays on your machine.
+
+```mermaid
+flowchart TD
+    GH["GitHub<br/>Code and event list"] -->|git clone| CODE
+    F1["OpenF1 API<br/>Timing, telemetry and results"] -->|Download JSON| RAW
+
+    subgraph LOCAL["On your computer"]
+        CODE["pipeline/ and config/"] --> ASSEMBLE["Assemble each race weekend"]
+        RAW[("Raw session files")] --> ASSEMBLE
+        ASSEMBLE --> EVENTS[("Local exports<br/>data/events/")]
+        EVENTS -->|Verify and build offline| BUILD["One record per driver<br/>for each race they started"]
+        BUILD --> Q1["Best official Q1 lap<br/>q1.csv and q1_samples.jsonl"]
+        BUILD --> X["Pre-race inputs<br/>features.csv"]
+        BUILD --> Y["Race outcome<br/>targets.csv"]
+    end
+
+    classDef source fill:#e0e7ff,stroke:#6366f1,color:#1e1b4b
+    classDef input fill:#ccfbf1,stroke:#0d9488,color:#134e4a
+    classDef outcome fill:#ffedd5,stroke:#ea580c,color:#7c2d12
+    class GH,F1 source
+    class Q1,X input
+    class Y outcome
+```
+
+For example, in Abu Dhabi in 2023, Max Verstappen’s best Q1 lap took **84.160 seconds**. The pipeline keeps the full lap profile and records the lap time, speed range and starting position in `features.csv`. His race result goes into a separate file, `targets.csv`, so the model can be evaluated without giving it the answer.
+
+All four outputs live in `data/derived/`. Downloading and assembling race weekends are separate steps. Once the exports are in place, you can rebuild the tables offline with `node pipeline/run.cjs all`.
+
 **Current status** — The pipeline verifies [OpenF1](https://openf1.org/docs/) exports and prepares pre-race features and separate race labels. The local sample covers nine weekends at seven circuits, with 178 starts, 28 drivers and 177 official best Q1 laps with telemetry. It includes Abu Dhabi in 2023–2025, Bahrain 2023, Australia, Canada, Great Britain and Italy in 2024 and Japan 2025. Distance resampling and model training are still planned.
 
 ## Repository layout
