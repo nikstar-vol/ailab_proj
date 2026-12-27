@@ -4,9 +4,11 @@
 
 ## Implementation and Review
 
-- GPT-6.2 Sol implements changes, collects datasets, and runs the required checks.
-- Before reporting completion, Sol must delegate an independent, read-only review to GPT-6.3 Astra. Astra checks the results against the request and reports any issues.
-- Sol resolves findings within the approved scope and reruns relevant checks. If Astra is unavailable, report that the independent review is pending.
+- GPT-6.3 Astra leads the team, assigns work, and reviews results against the user's request.
+- GPT-6.1 Terra handles routine tasks, writes documentation and other project text, and prepares commits by reviewing staged files and drafting commit messages.
+- GPT-6.2 Sol writes code and tests, collects datasets, and runs the required technical checks.
+- Before reporting completion, obtain an independent, read-only review from Astra. The reviewer must not have authored the changes. If Astra is unavailable, report that the review is pending.
+- The author resolves findings within the approved scope and reruns the relevant checks.
 
 ## Tech Stack
 
