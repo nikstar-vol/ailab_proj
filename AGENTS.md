@@ -2,11 +2,18 @@
 
 **Edit, rename, or delete `AGENTS.md` only with the user's explicit permission for that specific change.** Approval of another task does not grant permission to update this file.
 
+## Implementation and Review
+
+- GPT-6.2 Sol implements changes, collects datasets, and runs the required checks.
+- Before reporting completion, Sol must delegate an independent, read-only review to GPT-6.3 Astra. Astra checks the results against the request and reports any issues.
+- Sol resolves findings within the approved scope and reruns relevant checks. If Astra is unavailable, report that the independent review is pending.
+
 ## Tech Stack
 
-- JavaScript, Node.js 24, CommonJS (`.cjs`). The pipeline uses built-in modules only.
-- Tests use `node:test` and `node:assert/strict`.
+- The data pipeline uses JavaScript, Node.js 24, CommonJS (`.cjs`) and built-in modules only.
+- Pipeline tests use `node:test` and `node:assert/strict`.
 - OpenF1 supplies JSON. The offline pipeline produces CSV tables and JSONL telemetry profiles.
+- The course allows machine learning libraries such as scikit-learn and PyTorch. Do not use TensorFlow or implementations based on it.
 
 ## Feature Work
 
