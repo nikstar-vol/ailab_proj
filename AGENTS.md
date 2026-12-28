@@ -1,59 +1,60 @@
 # Agent Instructions
 
-**Never use TensorFlow or any implementation built on it.** PyTorch and scikit-learn are allowed.
+## 1. Team
 
-**Edit, rename or delete AGENTS.md only with explicit permission for that specific change.**
+- GPT-6.2 Sol is the primary agent and uses `high` reasoning by default. Sol talks to the user, implements changes, writes tests and docs, collects data, runs checks and prepares commits.
+- GPT-6.3 Astra owns architecture and independently reviews Sol's work. Astra defaults to `medium` reasoning and read-only access. Use `high` on request. Astra may edit files only with explicit user permission.
+- Before reporting completion, get a read-only review from an Astra agent who did not author the changes. If unavailable, report the review as pending. Sol fixes findings within scope and reruns affected checks.
 
-## Team
+## 2. General Rules
 
-- GPT-6.2 Sol (`high`) leads, talks to the user, writes code, tests and docs, collects data, runs checks and prepares commits.
-- GPT-6.3 Astra (`medium`) owns architecture and independently reviews the work against the request.
-- Honor explicit effort overrides. Before reporting completion, get a read-only review from an Astra agent who did not author the work.
-- Fix findings within scope and rerun checks. If Astra is unavailable, report the review as pending.
+- Read the [README](README.md) and [current research notes](docs/session.md) first. Prefer them over historical proposals.
+- Use JavaScript, Node.js 24, CommonJS (`.cjs`) and built-in modules only for the pipeline. Use NumPy, pandas, Matplotlib, scikit-learn and PyTorch in Python. Ask before adding dependencies.
+- **Never use TensorFlow or any implementation built on it.**
+- Reuse existing code and follow project conventions. Prefer simple designs, clear names and short comments. Preserve user edits.
+- Keep changes focused. Remove only unused code you introduced. Ask before changing the project structure or moving, renaming or deleting files outside the agreed scope.
+- **Edit, rename or delete `AGENTS.md` only with explicit permission for that specific change.**
+- State assumptions, uncertainties and tradeoffs. Ask the user to choose when interpretations lead to different outcomes.
+- Before feature work, load and follow `feature-implementation-workflow`. If the skill is unavailable, inspect the code, propose a plan with success criteria, get approval, implement and verify.
+- Teach with a small example and the key calculation before applying it to a dataset.
+- Write code, docs, CLI output and commits in English. Preserve names and source data. Update [session notes](docs/session.md) when the research stage changes.
 
-## Workflow
+## 3. Dataset Rules
 
-- Read the [README](README.md) and [current notes](docs/session.md) first. Prefer them over older proposals.
-- State assumptions, uncertainties and tradeoffs. Suggest simpler options. Ask before choosing between materially different outcomes.
-- For feature work, load and follow `feature-implementation-workflow` before coding.
-- If the skill is unavailable, inspect the code, propose a plan with success criteria, get approval, implement and verify.
-- Keep changes focused. Follow existing patterns, preserve user edits and remove only unused code you introduced.
-- Use Node.js 24, CommonJS (`.cjs`) and only built-in modules for the pipeline. Test with `node:test` and `node:assert/strict`.
-- Teach with a small example, show the calculation, then apply it to data. Use clear names and short comments.
-- Write GitHub content in English, including code, docs, CLI output and commits. Preserve names and source data.
-- Update [session notes](docs/session.md) when the research stage changes.
-
-## Data
-
-- Download events, change data or train models only within scope. Include 2026 only on request.
-- Follow the [pipeline guide](docs/pipeline.md). Keep one row per starter keyed by `(meeting_key, driver_id)`.
-- Exclude identifiers and race outcomes from features. Use only official best Q1 laps and preserve missing values.
-- Fit preprocessing and PCA on training events only. Split by whole events in chronological order.
-- Leave [manual preprocessing](preprocessing/README.md) to the user unless asked. Keep it outside automated builds.
-- Inspect small samples or aggregates. Fix generators instead of editing outputs.
-
-## OpenF1
-
-- Run one [downloader](pipeline/openf1/download.cjs). Reuse validated batches and check keys, coverage, gaps and overlaps.
-- For telemetry and location, use one session and its sorted roster. Batch up to 5 drivers in races and 10 otherwise.
-- Space requests and retries at least 2.2 seconds apart. Increase retry delays and stop after five attempts.
+- Download events, change data or train models only within the requested scope. Include 2026 only on request.
+- Follow the [pipeline guide](docs/pipeline.md). Keep datasets and snapshots local and out of Git.
+- Run one [OpenF1 downloader](pipeline/openf1/download.cjs). Reuse validated datasets and batches when they cover the request.
+- For telemetry and location, use one session and its sorted roster. Limit batches to 5 drivers in races and 10 otherwise.
+- Wait at least 2.2 seconds between requests and retries. Increase retry delays and stop after five attempts.
 - On 429, pause all workers for at least 15 seconds or `Retry-After`, whichever is longer.
 - On 413 or size-related 422, halve the batch. For one driver, split into non-overlapping UTC intervals.
+- Use one row per starter keyed by `(meeting_key, driver_id)` and only official best Q1 laps.
+- Preserve missing values. Fix generators instead of editing generated data by hand.
+- Use only pre-race features. Exclude identifiers and race outcomes. Split whole events chronologically. Fit all preprocessing, including imputation, scaling and PCA, on training events only.
+- Leave [manual preprocessing](preprocessing/README.md) to the user unless asked. Keep it outside automated builds.
 
-## Verification
+## 4. Verification
 
-Define success criteria for non-trivial work. Run checks from the project root and investigate failures before changing checks.
+### 4.1. Code Verification
 
-- Source data, assembly or paths — `node pipeline/run.cjs all`
-- Features or targets — `node pipeline/run.cjs build` then `node pipeline/run.cjs check`
-- Docs only — check links and command syntax.
-- Report changed paths, checks and limitations in Russian. Separate verified results from hypotheses and plans.
+- Define expected results before implementation. Run checks from the project root and investigate failures before changing tests.
+- Exercise the changed code through its normal entry point. Compare a small example with an independently calculated result.
+- Test relevant edge cases, including missing inputs, invalid records and retries. Check that existing callers still work.
+- Use `node:test` and `node:assert/strict`. For pipeline changes, run `node --test tests/pipeline.test.cjs` with local data. Without it, run the README's `outcomes` test and report what remains unverified.
+- For ML code, verify input and output shapes, label alignment and loss on a small batch. For docs, check links and command syntax.
+- Report changed paths, checks and limitations in Russian. Distinguish verified results from hypotheses and plans.
 
-## Before every commit
+### 4.2. Dataset Verification
 
-1. Run `git status --short --branch` and `git diff --cached --name-status`. Stage only requested changes. Preserve unrelated work, including staged edits. Use an isolated index if needed.
-2. Read the full `git diff --cached`. Exclude secrets, datasets, snapshots and notebook outputs containing data. Under `data/`, `preprocessing/input/` and `preprocessing/output/`, allow only empty `.gitkeep` files.
-3. Run `git diff --cached --check` and the relevant checks on the staged version. Verify in isolation if unstaged edits affect results.
-4. Get independent Astra review of the staged diff and checks. Hold the commit until checks pass and all blockers are resolved.
-5. Recheck the staged diff immediately before committing. Repeat affected checks and review if it changed.
-6. Confirm the committed files with `git show --name-status HEAD` and check that unrelated work is intact.
+- Compare session coverage, driver rosters and record counts with source data. Check UTC boundaries, gaps and overlaps.
+- Match all four derived datasets to the starter list. Check unique keys, field types, units and missing values. Inspect small samples or aggregates.
+- Trace sample rows to official Q1 times, lap records and telemetry. Check deleted and reinstated laps and missing profiles.
+- Match targets to official results. Verify P1–P3 and class 0 for other starters. Check every feature against the pre-race cutoff.
+- Verify that event splits are chronological and disjoint. Check that preprocessing and PCA used training events only.
+- For source data, assembly or path changes, run `node pipeline/run.cjs all`. For features or targets, run `node pipeline/run.cjs build` then `node pipeline/run.cjs check`.
+
+### 4.3. Pre-commit Verification
+
+1. Check branch and status. Stage only requested edits. Use an isolated index if needed to preserve unrelated staged work. Exclude secrets, local data and notebook outputs with data. Allow only empty `.gitkeep` files under `data/`, `preprocessing/input/` and `preprocessing/output/`.
+2. Inspect the full staged diff. Run `git diff --cached --check` and relevant checks on the staged version, in isolation if needed. Get independent Astra review of the diff and results.
+3. Recheck the diff. Repeat affected checks and review if it changed. Commit only after checks pass and Astra approves. Confirm committed files and preserve unrelated work.
