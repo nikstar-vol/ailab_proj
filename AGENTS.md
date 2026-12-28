@@ -4,10 +4,9 @@
 
 ## Implementation and Review
 
-- GPT-6.3 Astra leads the team, assigns work, and reviews results against the user's request.
-- GPT-6.1 Terra handles routine tasks, writes documentation and other project text, and prepares commits by reviewing staged files and drafting commit messages.
-- GPT-6.2 Sol writes code and tests, collects datasets, and runs the required technical checks.
-- Set reasoning effort to `medium` by default for every agent except Sol, including independent Astra reviewers. Use `high` for Astra when the user requests high effort or asks Astra to think longer. Honor explicit user overrides.
+- Use two agents. GPT-6.2 Sol is the primary agent with `high` reasoning effort. Sol communicates directly with the user, coordinates work, writes code, tests and documentation, collects datasets, runs checks and prepares commits.
+- GPT-6.3 Astra owns architecture and reviews results against the user's request with `medium` reasoning effort. Astra advises Sol on design decisions and reviews the implementation independently.
+- For teaching examples, follow the instructor's notebook style. Start with a small example, show the key calculation, then apply it to a dataset. Explain each step with clear names and short comments.
 - Before reporting completion, obtain an independent, read-only review from Astra. The reviewer must not have authored the changes. If Astra is unavailable, report that the review is pending.
 - The author resolves findings within the approved scope and reruns the relevant checks.
 
