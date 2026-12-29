@@ -80,6 +80,7 @@ node pipeline/run.cjs all
 ## Documentation
 
 - [Pipeline guide](docs/pipeline.md) — required files, commands and output schemas
+- [ML data preparation guide](docs/ml-data-preparation.md) — an example of missing-value handling, exploratory checks and the F1 train/validation/test workflow
 - [Preprocessing guide](preprocessing/README.md) — telemetry fields, timestamps and sample laps
 - [Research notes](docs/session.md) — verified coverage, missing data and next steps
 - [Original experiment plan](docs/F1_MLP_PCA_Session.md) and [driver card design](docs/F1_Driver_Card.md) — proposed features and model comparisons

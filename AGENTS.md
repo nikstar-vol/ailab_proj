@@ -23,6 +23,7 @@
 
 - Download events, change data or train models only within the requested scope. Include 2026 only on request.
 - Follow the [pipeline guide](docs/pipeline.md). Keep datasets and snapshots local and out of Git.
+- See the [ML data preparation guide](docs/ml-data-preparation.md) for exploratory analysis, feature and label alignment, and preprocessing by split.
 - Run one [OpenF1 downloader](pipeline/openf1/download.cjs). Reuse validated datasets and batches when they cover the request.
 - For telemetry and location, use one session and its sorted roster. Limit batches to 5 drivers in races and 10 otherwise.
 - Wait at least 2.2 seconds between requests and retries. Increase retry delays and stop after five attempts.
