@@ -16,6 +16,10 @@ The current local exploration files in `output/` are separate snapshots. `q1_com
 
 Use `meeting_key` to group the CSV by event. The `grand_prix` column is blank for all 6,028 rows of Abu Dhabi 2023 (`meeting_key = 1226`).
 
+## Explore all 28 Grands Prix
+
+Open [01_q1_exploration.ipynb](src/01_q1_exploration.ipynb) and run all cells with a Jupyter kernel that has NumPy, pandas and Matplotlib. The notebook reads the local `output/q1_combined.jsonl` snapshot and the event registry. It checks coverage, compares Q1 pace with podium results and projects six telemetry summaries onto two principal components. The plots appear in the notebook. The first 18 races determine the scaling and PCA directions.
+
 ## What has already been done
 
 The pipeline selected each starter’s best official Q1 lap where one was available. Samples are grouped by lap and retain the original timestamps and sensor codes. Missing values have not been imputed. The streams have not been resampled by distance or standardized.
