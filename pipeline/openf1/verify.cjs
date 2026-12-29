@@ -1,14 +1,16 @@
 const assert=require('node:assert/strict');
-const {config,load,get,stream}=require('./raw.cjs');
-const {keys,year}=config;
+const {config,keys,load,get,stream}=require('./raw.cjs');
+const {year}=config;
 const stem=config.stem;
 const root=load(stem+'_full.json'),brief=load(stem+'_overview.json');
 assert.equal(root.event.meeting_key,config.meeting_key);
 assert.equal(root.event.circuit,config.circuit);
 assert.deepEqual(root.event,brief.event);
+assert.deepEqual(root.event.pending_sessions,config.pending_sessions);
+assert.deepEqual(Object.keys(root.by_session),Object.keys(keys));
 assert.deepEqual(brief.unavailable_pit_sessions,config.unavailable_pit_sessions);
 const nonStarters=root.non_starters??[];
-assert.deepEqual(nonStarters.map(d=>d.driver.driver_number),[...(config.dns??[]),...(config.withdrawn??[])]);
+assert.deepEqual(nonStarters.map(d=>d.driver.driver_number),[...(config.dns??[]),...(config.withdrawn??[]),...(config.replacements??[]).map(x=>x.out)]);
 for(const d of [...root.drivers,...nonStarters]){
   const i=config.grid.indexOf(d.driver.driver_number);
   if(i<0){
@@ -19,7 +21,8 @@ for(const d of [...root.drivers,...nonStarters]){
   assert.equal(d.sessions.race.classification.dns,config.dns?.includes(d.driver.driver_number)??false);
   if(d.sessions.race.classification.dns)assert.equal(d.result.target,null);
   assert.equal(d.pre_race.grid_position,i+1);
-  assert.equal(Math.round(d.pre_race.qualifying_seconds.Q1*1000),config.q1_ms_in_grid_order[i]);
+  const q1=d.pre_race.qualifying_seconds.Q1;
+  assert.equal(q1===null?null:Math.round(q1*1000),config.q1_ms_in_grid_order[i]);
   assert.equal(d.result.finish_position,config.classified.indexOf(d.driver.driver_number)+1||null);
   assert.equal(d.result.laps_completed,config.race_laps_in_grid_order[i]);
 }
@@ -53,14 +56,15 @@ for(const [key,k] of Object.entries(keys)) {
     assert.deepEqual(s.pit_events,pits[id]??[]);
     const ambiguous=config.ambiguous_laps?.[k]?.[id]??[];
     const records=rawLaps[id]??[];
-    const expectedLaps=ambiguous.length?records.length-ambiguous.length:s.classification?.number_of_laps??0;
+    const expectedLaps=records.filter(l=>l.lap_number<=(s.classification?.number_of_laps??0)&&!ambiguous.includes(l.lap_number)).length;
     assert.equal(s.laps.length,expectedLaps);
     assert.equal(s.laps.length+s.excluded_lap_records.length,records.length);
     assert.deepEqual(s.excluded_lap_records.filter(l=>ambiguous.includes(l.lap_number)).map(l=>l.lap_number),ambiguous);
     assert.deepEqual(s.classification,results[id]?.[0]??null);
     assert.equal(s.classification===null,config.unclassified_sessions?.[k]?.includes(id)??false);
     const original=records.slice().sort((a,b)=>a.lap_number-b.lap_number);
-    const excludedRecords=original.filter(x=>ambiguous.includes(x.lap_number)||x.lap_number>s.classification.number_of_laps);
+    const excludedRecords=original.filter(x=>ambiguous.includes(x.lap_number)||x.lap_number>(s.classification?.number_of_laps??0));
+    if(config.excluded_timing?.[k]?.[id]!==undefined)assert.equal(excludedRecords.length,config.excluded_timing[k][id]);
     assert.deepEqual(s.excluded_lap_records,excludedRecords);
     const timing=original.filter(x=>!excludedRecords.includes(x)).map(({session_key,meeting_key,driver_number,...row})=>row);
     assert.deepEqual(s.laps.map(l=>l.timing),timing);

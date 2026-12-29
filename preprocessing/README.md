@@ -10,13 +10,17 @@ The input snapshots stay outside Git. On a fresh checkout, first obtain the loca
 | `src/` | Your scripts or notebooks. Choose any programming language and libraries |
 | `output/` | Your processed tables, plots and intermediate files |
 
-The main pipeline leaves this workspace untouched. Rebuilding the project will not refresh these copies. The workspace excludes the baseline features in `features.csv` and the race labels in `targets.csv`. The two input files are enough to get started.
+The main pipeline leaves this workspace untouched. Rebuilding the project will not refresh these copies. The two Q1 input files exclude race labels. For all 28 Grands Prix, use the [four files in `data/derived/`](../docs/pipeline.md#outputs-in-dataderived). They cover 556 starts and 548 Q1 profiles.
+
+The current local exploration files in `output/` are separate snapshots. `q1_combined.jsonl` has one row per start. `q1_exploration.csv` contains 176,210 telemetry samples and eight rows for missing profiles. Both include `target`. Keep it out of model inputs and group samples by `(meeting_key, driver_id)` before building driver cards. These files stay local and the pipeline does not generate them.
+
+Use `meeting_key` to group the CSV by event. The `grand_prix` column is blank for all 6,028 rows of Abu Dhabi 2023 (`meeting_key = 1226`).
 
 ## What has already been done
 
 The pipeline selected each starter’s best official Q1 lap where one was available. Samples are grouped by lap and retain the original timestamps and sensor codes. Missing values have not been imputed. The streams have not been resampled by distance or standardized.
 
-The three Abu Dhabi events have meeting keys `1226` (2023), `1252` (2024) and `1276` (2025). Each file has 60 records, including 59 available profiles. The profiles contain 18,545 car samples and 19,073 location records.
+The original `input/` snapshot covers only the three Abu Dhabi events with meeting keys `1226` (2023), `1252` (2024) and `1276` (2025). Each file has 60 records, including 59 available profiles. The profiles contain 18,545 car samples and 19,073 location records.
 
 ## Reading the files
 
@@ -42,7 +46,7 @@ The three Abu Dhabi events have meeting keys `1226` (2023), `1252` (2024) and `1
 
 - Verstappen’s first car sample arrived at 0.119 s and his first location sample at 0.287 s. Align the streams by timestamp. His 84.155 s window is 5 ms shorter than his official lap time.
 - Sargeant has `q1_missing = 1` and `profile = null`. Check for this case before reading the arrays. Zero speed would imply a stationary car.
-- Observed `brake` values are 0, 100 and 104. Observed `drs` values are 8, 10, 12 and 14. Russell has one sample with throttle or brake above 100 in 2024. Antonelli has four in 2025. Decide how to handle code 104 before converting these channels.
+- In the Abu Dhabi snapshot, `brake` takes values 0, 100 and 104, and `drs` takes values 8, 10, 12 and 14. The full 28-event sample also includes DRS codes 9 and 11. At Abu Dhabi, Russell has one sample with throttle or brake above 100 in 2024. Antonelli has four in 2025. Decide how to handle code 104 before converting these channels.
 - Race control deleted and later reinstated Pérez’s 83.559 s lap in 2024. The CSV records `reinstated = 1`.
 
 For podium prediction, use only information available before the race starts. To reproduce lap selection yourself, start with the 2023 event overview (`data/events/2023/abu_dhabi/Abu_Dhabi_2023_overview.json`). The [research notes](../docs/session.md) explain the event exports.

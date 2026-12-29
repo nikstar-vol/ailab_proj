@@ -1,6 +1,6 @@
 # Local data and pipeline guide
 
-The [project overview](../README.md) describes the research questions. This guide covers the local files and commands used to reproduce the nine-weekend dataset.
+The [project overview](../README.md) describes the research questions. This guide covers the local files and commands used to reproduce the 28-weekend dataset.
 
 ## Required files
 
@@ -60,9 +60,13 @@ Logan Sargeant had no official Q1 time at Abu Dhabi 2023. His qualifying positio
 
 ## Adding another event
 
-Create a folder under `data/events/<year>/<event>/` and register a unique `meeting_key`. Check session formats, starter counts, grid penalties, pit-lane starts, non-starters and official classifications. Extend the adapter and regression tests for any new formats. The current scripts assume three practice sessions, qualifying and a race with 19 or 20 starters. The published grid position remains the feature for a pit-lane starter. The overview stores withdrawals and DNS entries in `non_starters` and FP1 substitutes in `fp1_only_drivers`. Only `drivers` contributes rows to the four outputs.
+Create a folder under `data/events/<year>/<event>/` and register a unique `meeting_key`. Check session formats, starter counts, grid penalties, pit-lane starts, non-starters and official classifications. Extend the adapter and regression tests for any new formats.
 
-Use meeting keys with the [downloader](../pipeline/openf1/download.cjs) and [assembler](../pipeline/openf1/assemble.cjs). The following example downloads missing batches for Bahrain 2023, Italy 2024 and Japan 2025, then rebuilds and verifies Bahrain only. Assembly overwrites the selected event's exports. Follow the [OpenF1 download rules](../AGENTS.md#openf1-download-rules).
+Qualifying and the race are mandatory. The other sessions are either three practices or one practice, sprint qualifying and a sprint. The downloader can resume sessions listed in `pending_sessions`. Assembly and verification skip them while they remain on that list. Once both streams are complete, update the registry and expected totals, then reassemble and verify the event.
+
+The published grid position remains the feature for a pit-lane starter. The overview stores withdrawals and DNS entries in `non_starters` and FP1 substitutes in `fp1_only_drivers`. Only `drivers` contributes rows to the four outputs.
+
+Use meeting keys with the [downloader](../pipeline/openf1/download.cjs) and [assembler](../pipeline/openf1/assemble.cjs). The following example downloads missing batches for Bahrain 2023, Italy 2024 and Japan 2025, then rebuilds and verifies Bahrain only. Assembly overwrites the selected event's exports. Follow the [OpenF1 download rules](../AGENTS.md#3-dataset-rules).
 
 ```sh
 node pipeline/openf1/download.cjs 1141 1244 1256
@@ -70,7 +74,7 @@ node --max-old-space-size=7000 pipeline/openf1/assemble.cjs 1141
 node --max-old-space-size=7000 pipeline/openf1/verify.cjs 1141
 ```
 
-After a timeout, rerun the download with a smaller batch size, for example `node pipeline/openf1/download.cjs 1141 1244 1256 --batch-size=3`. The downloader checks the saved ranges against the session roster and requests only uncovered drivers. Race batches always contain at most five drivers. The option limits telemetry and location requests only.
+After a timeout, rerun the download with a smaller batch size, for example `node pipeline/openf1/download.cjs 1141 1244 1256 --batch-size=3`. The downloader checks the saved ranges against the session roster and requests only uncovered drivers. Race and sprint batches contain at most five drivers. Other sessions allow up to ten. The option limits telemetry and location requests only.
 
 Abu Dhabi 2024 and 2025 use meeting keys `1252` and `1276`. The [Abu Dhabi 2023 scripts](../pipeline/openf1/legacy2023/) handle a different raw layout with overlapping batch and individual files. The archived Verstappen example is already in that export.
 

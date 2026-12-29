@@ -31,13 +31,32 @@ test('all tables share the same unique keys and the pre-race column list is clos
     assert.deepEqual(new Set(pairs),keys);
     assert.equal(lines.length,keys.size);
   }
-  assert.deepEqual(samples.filter(s => !s.profile).map(key), ['1226/logan_sargeant']);
+  assert.deepEqual(samples.filter(s => !s.profile).map(key), [
+    '1226/logan_sargeant','1230/guanyu_zhou','1235/logan_sargeant',
+    '1236/nico_hulkenberg','1236/kevin_magnussen','1243/logan_sargeant',
+    '1243/alexander_albon','1245/pierre_gasly'
+  ]);
+  assert(!keys.has('1249/alexander_albon'));
+  assert(!keys.has('1249/lance_stroll'));
+  assert(keys.has('1249/nico_hulkenberg'));
   assert(derived('features.csv').includes('1226,logan_sargeant,20,,1,,,'));
   assert(derived('targets.csv').includes('1252,sergio_perez,0'));
   for (const [id,n] of [['max_verstappen',326],['sergio_perez',319]]) {
     const s = samples.find(s => key(s)==='1226/'+id);
     assert.equal(s.profile.telemetry.length,n);
   }
+});
+
+test('2024 disqualifications retain raw timing without an official Q1 profile', () => {
+  const event=events.find(e=>e.meeting_key===1243);
+  const driver=JSON.parse(read(event.path+'/drivers/19_ALB.json'));
+  assert.equal(driver.sessions.qualifying.excluded_lap_records.length,18);
+  assert.equal(driver.pre_race.qualifying_seconds.Q1,null);
+  const monaco=events.find(e=>e.meeting_key===1236);
+  const q=JSON.parse(read(monaco.path+'/drivers/19_HUL.json')).sessions.qualifying;
+  assert(q.classification.duration[0]>0);
+  assert.throws(()=>selectQ1(q,null,27,[]));
+  assert.equal(selectQ1(q,null,27,[],true).lap,null);
 });
 
 test('2024 Perez restored time is accepted, deleted or ambiguous laps are rejected', () => {

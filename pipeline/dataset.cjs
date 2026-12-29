@@ -5,9 +5,10 @@ const identities = require('../config/drivers.json');
 const root = path.resolve(__dirname, '..');
 const load = file => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
 
-function selectQ1(qualifying, official, driverNumber, messages) {
+function selectQ1(qualifying, official, driverNumber, messages, disqualified=false) {
   const matches = qualifying.laps.filter(l => l.segment === 'Q1' && l.matches_official_best === true);
-  assert.equal(qualifying.classification.duration[0], official);
+  if(disqualified)assert.equal(official,null);
+  else assert.equal(qualifying.classification?.duration[0]??null,official);
   assert.equal(matches.length, official === null ? 0 : 1, 'Q1 car '+driverNumber);
   if (!matches.length) return {lap:null, reinstated:null};
   const lap = matches[0];
@@ -101,7 +102,8 @@ function build(events) {
       const id = meeting_key+'/'+driver_id;
       assert(!seen.has(id), 'Duplicate '+id);
       seen.add(id);
-      const {lap,reinstated} = selectQ1(sessions.qualifying,pre.qualifying_seconds.Q1,driver_number,control);
+      const disqualified=e.qualifying_disqualifications?.includes(driver_number);
+      const {lap,reinstated} = selectQ1(sessions.qualifying,pre.qualifying_seconds.Q1,driver_number,control,disqualified);
       if (!lap) missing.push(code);
       const card = features(key,pre,lap);
       cards.push(card);

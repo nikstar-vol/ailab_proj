@@ -33,7 +33,18 @@ For example, in Abu Dhabi in 2023, Max Verstappen’s best Q1 lap took **84.160 
 
 All four outputs live in `data/derived/`. Downloading and assembling race weekends are separate steps. Once the exports are in place, you can rebuild the tables offline with `node pipeline/run.cjs all`.
 
-**Current status** — The pipeline verifies [OpenF1](https://openf1.org/docs/) exports and prepares pre-race features and separate race labels. The local sample covers nine weekends at seven circuits, with 178 starts, 28 drivers and 177 official best Q1 laps with telemetry. It includes Abu Dhabi in 2023–2025, Bahrain 2023, Australia, Canada, Great Britain and Italy in 2024 and Japan 2025. Distance resampling and model training are still planned.
+## Current status
+
+The local dataset covers **28 Grands Prix** and 28 drivers. Each row represents one driver who started a race. Eight starters had no official Q1 time and remain in the dataset with a missing profile.
+
+| Season | Grands Prix | Starts | Best Q1 laps with telemetry |
+|---|---:|---:|---:|
+| 2023 · Bahrain and Abu Dhabi | 2 | 40 | 39 |
+| 2024 · Full season | 24 | 476 | 469 |
+| 2025 · Japan and Abu Dhabi | 2 | 40 | 40 |
+| **Total** | **28** | **556** | **548** |
+
+All 28 qualifying sessions and races are available. In 2024, 23 practice, sprint qualifying or sprint sessions have incomplete streams. See the [coverage by event](docs/session.md#weekend-coverage) for details. Distance resampling and model training are still planned.
 
 ## Repository layout
 

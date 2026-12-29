@@ -11,12 +11,12 @@ const sessions = args.filter(x=>!/^\d+$/.test(x));
 const events = require('../../config/events.json').filter(e=>
   e.adapter==='standard' && (!meetings.length || meetings.includes(e.meeting_key)));
 if(meetings.some(k=>!events.some(e=>e.meeting_key===k)) ||
-   sessions.some(s=>!['qualifying','race','fp1','fp2','fp3'].includes(s))) throw Error('Invalid event or session');
+   sessions.some(s=>!events.some(e=>Object.hasOwn(e.keys,s)))) throw Error('Invalid event or session');
 const jobs = [];
 for (const {path:folder,meeting_key,keys,unavailable_pit_sessions=[]} of events) {
   const dir=path.join(__dirname,'../..',folder,'raw');
   fs.mkdirSync(dir,{recursive:true});
-  for (const name of ['qualifying','race','fp1','fp2','fp3']) {
+  for (const name of Object.keys(keys)) {
     if(sessions.length&&!sessions.includes(name)) continue;
     const k=keys[name];
     const endpoints=['drivers','session_result','laps','stints','pit','position','weather','race_control','car_data','location'];
@@ -82,7 +82,7 @@ async function run() {
     if(fs.existsSync(path.join(dir,k+'_'+e+'.json'))) continue;
     const ids=JSON.parse(fs.readFileSync(path.join(dir,k+'_drivers.json'),'utf8'))
       .map(d=>d.driver_number).sort((a,b)=>a-b);
-    const n=Math.min(limit,name==='race'?5:10);
+    const n=Math.min(limit,name==='race'||name==='sprint'?5:10);
     // Resume with a different batch size without crossing a completed range.
     const done=new Set();
     for(const f of fs.readdirSync(dir)){
