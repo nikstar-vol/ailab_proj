@@ -1,5 +1,5 @@
 const fs=require("node:fs"),assert=require("node:assert/strict");
-process.chdir(require('node:path').resolve(__dirname,'../../../data/events/2023/abu_dhabi'));
+process.chdir(require('node:path').resolve(__dirname,'../../../events/2023/abu_dhabi'));
 const load=p=>JSON.parse(fs.readFileSync(p,"utf8"));
 const get=(k,e)=>load('raw/'+k+'_'+e+'.json');
 const ms=Date.parse,iso=t=>new Date(t).toISOString();

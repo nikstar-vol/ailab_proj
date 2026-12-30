@@ -1,6 +1,6 @@
 # ML data preparation pipeline
 
-This guide summarizes the lesson in `1_ML_Pipeline.ipynb` and applies it to the F1 podium prediction project. Start with the [local data pipeline](pipeline.md) to produce the source tables. The steps below describe how to turn those tables into model inputs and aligned labels for each split.
+This guide summarizes the lesson in `1_ML_Pipeline.ipynb` and applies it to the F1 podium prediction project. Start with the [local data pipeline](../../data/README.md) to produce the source tables. The steps below describe how to turn those tables into model inputs and aligned labels for each split.
 
 ## A four-row example
 
@@ -52,4 +52,4 @@ In the notebook's second example, a score of 70 or higher identifies every passi
 5. **Fit preprocessing on training events only.** Choose a missing-value strategy for the experiment. Fit any imputer, encoder, scaler and optional PCA on training rows. Apply those same fitted transformations to validation and test rows. Keep the original exports unchanged.
 6. **Check the handoff.** For each split, verify that `X.shape[0] == len(y)`, that the ordered keys agree row by row and that all splits use the same feature order. Record split membership, feature names and fitted transformations with the experiment.
 
-See the [research notes](session.md) for current coverage and open questions. The [manual preprocessing workspace](../preprocessing/README.md) stays separate from automated builds.
+See the [research notes](../../docs/session.md) for current coverage and open questions. The [manual preprocessing workspace](README.md) stays separate from automated builds.

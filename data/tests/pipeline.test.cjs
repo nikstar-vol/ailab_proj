@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {features, selectQ1, target} = require('../pipeline/dataset.cjs');
 const events = require('../config/events.json');
-const root = path.join(__dirname,'..');
+const root = path.join(__dirname,'../..');
 const read = file => fs.readFileSync(path.join(root,file),'utf8');
 const derived = name => read('data/derived/'+name).trim().split(/\r?\n/);
 const key = r => r.meeting_key+'/'+r.driver_id;
@@ -31,11 +31,16 @@ test('all tables share the same unique keys and the pre-race column list is clos
     assert.deepEqual(new Set(pairs),keys);
     assert.equal(lines.length,keys.size);
   }
-  assert.deepEqual(samples.filter(s => !s.profile).map(key), [
+  assert.deepEqual(samples.filter(s => s.q1_missing).map(key), [
     '1226/logan_sargeant','1230/guanyu_zhou','1235/logan_sargeant',
     '1236/nico_hulkenberg','1236/kevin_magnussen','1243/logan_sargeant',
-    '1243/alexander_albon','1245/pierre_gasly'
+    '1243/alexander_albon','1245/pierre_gasly',
+    '1254/oliver_bearman','1260/yuki_tsunoda','1267/lance_stroll',
+    '1269/esteban_ocon','1270/carlos_sainz','1270/alexander_albon',
+    '1271/isack_hadjar','1273/gabriel_bortoleto'
   ]);
+  assert(samples.filter(s=>s.q1_missing).every(s=>s.profile===null));
+  assert.deepEqual(samples.filter(s=>!s.q1_missing && !s.profile).map(key),['1259/george_russell']);
   assert(!keys.has('1249/alexander_albon'));
   assert(!keys.has('1249/lance_stroll'));
   assert(keys.has('1249/nico_hulkenberg'));
@@ -45,6 +50,127 @@ test('all tables share the same unique keys and the pre-race column list is clos
     const s = samples.find(s => key(s)==='1226/'+id);
     assert.equal(s.profile.telemetry.length,n);
   }
+});
+
+test('Q1 driver paths resolve from the repository root within each event', () => {
+  const folders = new Map(events.map(e => [String(e.meeting_key), e.path]));
+  for (const line of derived('q1.csv').slice(1)) {
+    const cells = line.split(',');
+    const file = cells.at(-1);
+    assert.equal(path.posix.dirname(file), folders.get(cells[1]) + '/drivers');
+    assert(fs.statSync(path.join(root, file)).isFile(), file);
+  }
+});
+
+test('2025 covers all 24 rounds in date order with one row per actual starter', () => {
+  const season = events.filter(e => e.year === 2025);
+  assert.deepEqual(season.map(e => e.round), Array.from({length:24}, (_,i) => i+1));
+  const dates = events.map(e => Date.parse(e.dates.at(-1)));
+  assert(dates.every((date,i) => Number.isFinite(date) && (!i || date > dates[i-1])));
+  const rows = derived('q1.csv').slice(1).filter(s => s.startsWith('2025,')).map(s => s.split(','));
+  assert.equal(rows.length,475);
+  assert.equal(rows.filter(r => r[8]==='0').length,467);
+  const positions = new Map(rows.map(r => [r[1]+'/'+r[4], Number(r[6])]));
+  for (const id of ['1254/HAD','1262/STR','1264/SAI','1277/COL','1268/HUL']) {
+    assert(!positions.has(id),id);
+  }
+  for (const [id,grid] of [['1262/BEA',14],['1262/TSU',19],['1266/TSU',20],['1267/STR',19],['1267/BEA',20]]) {
+    assert.equal(positions.get(id),grid,id);
+  }
+  const labels = derived('targets.csv');
+  assert(labels.includes('1274,max_verstappen,1'));
+  assert(labels.includes('1274,george_russell,2'));
+  assert(labels.includes('1274,kimi_antonelli,3'));
+  assert(labels.includes('1274,lando_norris,0'));
+  assert(labels.includes('1274,oscar_piastri,0'));
+});
+
+test('all 120 sessions in 2025 have both car and location samples', () => {
+  const sessions = new Set();
+  const counts = {};
+  for (const event of events.filter(e => e.year === 2025)) {
+    const overview = JSON.parse(read(event.path+'/'+event.stem+'_overview.json'));
+    assert.equal(Object.keys(overview.by_session).length,5);
+    assert.deepEqual(Object.keys(overview.by_session),Object.keys(event.keys));
+    for (const [name,key] of Object.entries(event.keys)) {
+      const {telemetry,location} = overview.by_session[name];
+      assert(telemetry>0 && location>0,event.grand_prix+' '+name);
+      sessions.add(key);
+      counts[name] = (counts[name]??0)+1;
+    }
+  }
+  assert.equal(sessions.size,120);
+  assert.deepEqual(counts,{fp1:24,fp2:18,fp3:18,sprint_qualifying:6,sprint:6,qualifying:24,race:24});
+});
+
+test('Miami keeps the official Q1 time but treats a completely zeroed car feed as missing', () => {
+  const event=events.find(e=>e.meeting_key===1259);
+  const overview=JSON.parse(read(event.path+'/'+event.stem+'_overview.json'));
+  const entry=overview.drivers.find(d=>d.driver.code==='RUS');
+  const driver=JSON.parse(read(event.path+'/'+entry.file));
+  const lap=driver.sessions.qualifying.laps.find(l=>l.segment==='Q1' && l.matches_official_best);
+  assert.equal(lap.telemetry.length,332);
+  assert(lap.telemetry.every(p=>p.speed===0 && p.rpm===0));
+  const card=features({},driver.pre_race,lap);
+  assert.deepEqual([card.q1_s,card.q1_missing,card.q1_min_speed_kmh,card.q1_max_speed_kmh],[87.014,0,null,null]);
+  assert(derived('q1.csv').some(row=>row.startsWith('2025,1259,george_russell,') && row.includes('zeroed_telemetry')));
+});
+
+test('Miami 2025 keeps race samples between nonconsecutive laps outside the lap windows', () => {
+  const race = JSON.parse(read('data/events/2025/miami/drivers/01_VER.json')).sessions.race;
+  const [first,next] = race.laps;
+  assert.deepEqual([first.lap_number,next.lap_number],[1,26]);
+  assert.equal(first.window.duration_s,92.523);
+  const gap = race.outside_laps.find(g => g.after_lap===1 && g.before_lap===26);
+  for (const stream of [gap.telemetry,gap.location]) {
+    assert(stream.length>0);
+    assert(stream.every(s => Date.parse(s.date)>=Date.parse(first.window.end_utc) &&
+      Date.parse(s.date)<Date.parse(next.window.start_utc)));
+  }
+});
+
+test('Canada 2025 selects the first of two verified equal Q1 times for Stroll', () => {
+  const event = events.find(e => e.meeting_key===1263);
+  const overview = JSON.parse(read(event.path+'/'+event.stem+'_overview.json'));
+  const entry = overview.drivers.find(d => d.driver.code==='STR');
+  const q = JSON.parse(read(event.path+'/'+entry.file)).sessions.qualifying;
+  const messages = JSON.parse(read(event.path+'/raw/'+event.keys.qualifying+'_race_control.json'));
+  const tied = event.q1_ties[18];
+  assert.deepEqual(tied,[4,11]);
+  assert.equal(selectQ1(q,72.517,18,messages,false,tied).lap.lap_number,4);
+  assert.throws(()=>selectQ1(q,72.517,18,messages),/Q1 car/);
+  assert.throws(()=>selectQ1(q,72.517,18,messages,false,[4,12]));
+});
+
+test('2025 race winners have lap records and the official completed lap count', () => {
+  for (const event of events.filter(e => e.year===2025)) {
+    const overview = JSON.parse(read(event.path+'/'+event.stem+'_overview.json'));
+    const results = JSON.parse(read(event.path+'/raw/'+event.keys.race+'_session_result.json'));
+    const official = results.find(r => r.position===1);
+    const entry = overview.drivers.find(d => d.driver.driver_number===official.driver_number);
+    const driver = JSON.parse(read(event.path+'/'+entry.file));
+    assert.equal(driver.result.laps_completed,official.number_of_laps);
+    assert.equal(driver.result.target,1);
+    assert.deepEqual(driver.sessions.race.classification,official);
+    assert(driver.sessions.race.laps.length>0);
+  }
+});
+
+test('Baku 2025 identifies the precision of FIA windows and excludes the disqualified Q1 time', () => {
+  const event = events.find(e => e.meeting_key===1269);
+  const overview = JSON.parse(read(event.path+'/'+event.stem+'_overview.json'));
+  const entry = overview.drivers.find(d => d.driver.code==='VER');
+  const q = JSON.parse(read(event.path+'/'+entry.file)).sessions.qualifying;
+  const best = q.laps.find(l => l.segment==='Q1' && l.matches_official_best);
+  assert.equal(best.timing.lap_duration,101.331);
+  if (event.fia_q1_session) {
+    assert.equal(best.lap_number,8);
+    assert.equal(best.window.end_utc,'2025-09-20T12:33:08.000Z');
+    assert.equal(best.window.start_utc,'2025-09-20T12:31:26.669Z');
+    assert(best.flags.includes('fia_finish_whole_second'));
+  }
+  const ocon = overview.drivers.find(d => d.driver.code==='OCO');
+  assert.equal(ocon.pre_race.qualifying_seconds.Q1,null);
 });
 
 test('2024 disqualifications retain raw timing without an official Q1 profile', () => {

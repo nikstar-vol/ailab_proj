@@ -1,0 +1,139 @@
+"""Prepare Q1 features in memory using the same race split as notebook 02."""
+
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from sklearn.impute import SimpleImputer
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+ROOT = Path(__file__).resolve().parents[2]
+KEYS = ["meeting_key", "driver_id"]
+CONTEXT = ["grid_position", "qualifying_position", "q1_s", "q1_min_speed_kmh", "q1_max_speed_kmh"]
+FLAGS = ["q1_missing", "profile_missing"]
+GRID = np.linspace(0, 1, 100)
+CHANNELS = ["speed", "rpm", "throttle", "n_gear", "brake_on", "drs_12_or_14"]
+
+
+def distance_m(time, speed_kmh):
+    speed = speed_kmh / 3.6
+    dt = np.diff(time)
+    if len(time) < 2 or not (dt > 0).all() or not (speed > 0).all():
+        raise ValueError("Expected increasing times and positive speeds on a Q1 lap.")
+    steps = (speed[:-1] + speed[1:]) / 2 * dt
+    return np.r_[0, steps.cumsum()]
+
+
+def resample(profile):
+    car = pd.DataFrame(profile["telemetry"]).copy()
+    time = car["t_s"].to_numpy()
+    speed = car["speed"].to_numpy()
+    duration = profile["window"]["duration_s"]
+
+    distance = distance_m(time, speed)
+    if time[0] < 0 or time[-1] > duration:
+        raise ValueError("Telemetry outside the Q1 lap window.")
+    distance += time[0] * speed[0] / 3.6
+    total = distance[-1] + (duration - time[-1]) * speed[-1] / 3.6
+    position = distance / total
+    previous = np.searchsorted(position, GRID, side="right") - 1
+    previous = previous.clip(min=0)
+
+    car["throttle"] = car["throttle"].clip(0, 100)
+    car["brake_on"] = car["brake"] > 0
+    car["drs_12_or_14"] = car["drs"].isin([12, 14])
+    continuous = [np.interp(GRID, position, car[name]) for name in CHANNELS[:3]]
+    states = car[CHANNELS[3:]].to_numpy(dtype=float)[previous].T
+    return np.vstack(continuous + [states])
+
+
+def load_starters(folder):
+    inventory = pd.read_csv(folder / "q1.csv").set_index(KEYS)
+    features = pd.read_csv(folder / "features.csv").set_index(KEYS)
+    targets = pd.read_csv(folder / "targets.csv").set_index(KEYS)
+    samples = pd.read_json(folder / "q1_samples.jsonl", lines=True).set_index(KEYS)
+
+    starters = inventory.index
+    if starters.to_frame(index=False).isna().any().any():
+        raise ValueError("Missing starter key.")
+    for table in (inventory, features, targets, samples):
+        if not table.index.is_unique or set(table.index) != set(starters):
+            raise ValueError("Expected the same unique starter keys in all four files.")
+
+    df = features.loc[starters].copy()
+    y = targets.loc[starters, "target"].copy()
+    laps = samples.loc[starters, "profile"].copy()
+    df["profile_missing"] = laps.isna().astype(int)
+
+    if not df["q1_s"].equals(inventory["q1_s"]):
+        raise ValueError("Q1 times disagree with the inventory.")
+    if not laps.notna().equals(inventory["telemetry_count"].gt(0)):
+        raise ValueError("Q1 profiles disagree with the inventory.")
+    if not df["q1_missing"].equals(samples.loc[starters, "q1_missing"]):
+        raise ValueError("Q1 missing flags disagree with the sample records.")
+    if not df["q1_missing"].equals(df["q1_s"].isna().astype(int)):
+        raise ValueError("Q1 missing flags disagree with official times.")
+    podium = pd.crosstab(y.index.get_level_values("meeting_key"), y).reindex(columns=[1, 2, 3])
+    if not y.isin([0, 1, 2, 3]).all() or not podium.eq(1).all().all():
+        raise ValueError("Expected exactly one P1, P2 and P3 per race.")
+    return df, y, laps
+
+
+def split_races(starters, events_file):
+    events = pd.read_json(events_file).set_index("meeting_key")
+    dates = pd.to_datetime(events["dates"].str[-1]).sort_values()
+    meetings = starters.get_level_values("meeting_key")
+    if not dates.index.is_unique or dates.isna().any() or set(dates.index) != set(meetings):
+        raise ValueError("Race dates must cover exactly the starter events.")
+    if len(dates) < 23 or dates.iloc[17] == dates.iloc[18] or dates.iloc[21] == dates.iloc[22]:
+        raise ValueError("Expected three chronological splits with distinct race dates.")
+
+    split = pd.Series("test", index=dates.index)
+    split.iloc[:18] = "train"
+    split.iloc[18:22] = "validation"
+    return split.reindex(meetings).set_axis(starters)
+
+
+def prepare_data(root=ROOT):
+    df, y, laps = load_starters(root / "data/derived")
+    groups = split_races(df.index, root / "data/config/events.json")
+
+    columns = [f"{name}_{i:03d}" for name in CHANNELS for i in range(len(GRID))]
+    profiles = pd.DataFrame(np.nan, index=df.index, columns=columns)
+    available = laps.dropna()
+    if available.empty:
+        raise ValueError("No Q1 profiles available.")
+    profiles.loc[available.index] = np.stack([resample(lap).ravel() for lap in available])
+    if not np.isfinite(profiles.loc[available.index]).all().all():
+        raise ValueError("Non-finite telemetry in a recorded profile.")
+
+    numeric = pd.concat([df[CONTEXT], profiles], axis=1)
+    train = numeric.loc[groups == "train"]
+    if train.isna().all().any():
+        raise ValueError("Cannot calculate a training mean for an entirely missing feature.")
+
+    # A missing value between 70 and 90 becomes 80, then zero after centering.
+    preprocessor = make_pipeline(
+        SimpleImputer(strategy="mean"),
+        StandardScaler(),
+    ).set_output(transform="pandas")
+    preprocessor.fit(train)
+    scaled = preprocessor.transform(numeric)
+
+    # Keep the two binary flags unchanged and preserve the column order from 02.
+    X = pd.concat([scaled[CONTEXT], df[FLAGS], scaled[columns]], axis=1)
+    if not X.index.equals(y.index) or not np.isfinite(X).all().all():
+        raise ValueError("Invalid model inputs or misaligned labels.")
+
+    splits = {}
+    for name in ("train", "validation", "test"):
+        rows = groups == name
+        splits[name] = X.loc[rows], y.loc[rows]
+    return splits, preprocessor
+
+
+if __name__ == "__main__":
+    splits, _ = prepare_data()
+    for name, (X, y) in splits.items():
+        print(name, X.shape, y.shape)

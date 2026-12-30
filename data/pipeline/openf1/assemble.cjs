@@ -1,6 +1,7 @@
 const fs=require("node:fs"),assert=require("node:assert/strict");
 const {config,keys,get,stream}=require('./raw.cjs');
 const {year,round,meeting_key,dates}=config;
+const lateWithdrawals=config.post_qualifying_withdrawals??[];
 const ms=Date.parse,iso=t=>new Date(t).toISOString();
 const meta={}, common={};
 for(const [key,k] of Object.entries(keys)){
@@ -10,15 +11,20 @@ for(const [key,k] of Object.entries(keys)){
     const data=e==='pit'&&!m.pitAvailable ? [] : get(k,e);
     m[e]=Object.groupBy(data,x=>x.driver_number);
   }
-  const rosterSize = key==='fp1'||key==='fp2' ? config.grid.length+(config.withdrawn?.length??0) : config.grid.length;
+  const rosterSize = config.grid.length+
+    (key==='race'?0:lateWithdrawals.length)+
+    (key==='fp1'||key==='fp2'?(config.withdrawn?.length??0):0);
   assert.equal(Object.keys(m.drivers).length,rosterSize);
   common[key]={session_key:k,weather:get(k,'weather'),race_control:get(k,'race_control')};
 }
 const grid=get(keys.qualifying,'starting_grid').sort((a,b)=>a.position-b.position);
-const ids=grid.map(x=>x.driver_number);
-assert.deepEqual(ids,config.grid);
+for(const [i,row] of grid.entries())assert.equal(row.position,i+1);
+assert.deepEqual(grid.filter(row=>lateWithdrawals.includes(row.driver_number)).map(row=>row.driver_number),lateWithdrawals);
+const rawGrid=grid.map(x=>x.driver_number).filter(id=>!lateWithdrawals.includes(id));
+const ids=config.grid;
+assert.deepEqual(rawGrid,config.openf1_grid??ids);
+assert.deepEqual(new Set(rawGrid),new Set(ids));
 for(const [i,id] of ids.entries()){
-  assert.equal(grid[i].position,i+1);
   const result=meta.race.session_result[id][0];
   assert.equal(result.dns,config.dns?.includes(id)??false);
   assert.equal(result.position,config.classified.indexOf(id)+1||null);
@@ -27,7 +33,7 @@ for(const [i,id] of ids.entries()){
   const time=config.qualifying_disqualifications?.includes(id)?null:q?.duration[0]??null;
   assert.equal(time===null?null:Math.round(time*1000),config.q1_ms_in_grid_order[i]);
 }
-const extras=Object.keys(meta.fp1?.drivers??{}).map(Number).filter(x=>!ids.includes(x));
+const extras=Object.keys(meta.fp1?.drivers??{}).map(Number).filter(x=>!ids.includes(x)&&!lateWithdrawals.includes(x));
 const withdrawn=[...(config.withdrawn??[]),...(config.replacements??[]).map(x=>x.out)];
 assert.deepEqual(extras.filter(id=>meta.fp2?.drivers[id]),withdrawn);
 const substitutes=extras.filter(id=>!withdrawn.includes(id));
@@ -36,6 +42,7 @@ const starters=ids.filter(id=>!nonStarters.includes(id));
 for(const [key,k] of Object.entries(keys)){
   if(key!=='fp1'){
     const roster=new Set(ids);
+    if(key!=='race')for(const id of lateWithdrawals)roster.add(id);
     if(key==='fp2'){
       for(const id of withdrawn)roster.add(id);
       for(const change of config.replacements??[])roster.delete(change.in);
@@ -58,17 +65,18 @@ function buildSession(id,key){
   const ambiguous=config.ambiguous_laps?.[k]?.[id]??[];
   const count=official?.number_of_laps??0;
   const excluded=config.excluded_timing?.[k]?.[id];
-  if(excluded!==undefined){
-    assert.equal(count,0);
-    assert.equal(source.length,excluded);
-  }
-  const rows=source.slice(0,count).filter(x=>!ambiguous.includes(x.lap_number));
+  const sparse=config.sparse_timing?.[k]?.[id];
+  const fiaQ1=config.fia_q1_session===k;
+  if(fiaQ1)assert.equal(source.length,config.q1_ms_in_grid_order[ids.indexOf(id)]===null?0:1);
+  const eligible=source.filter(x=>x.lap_number<=count);
+  if(excluded!==undefined)assert.equal(source.length-eligible.length,excluded);
+  const rows=eligible.filter(x=>!ambiguous.includes(x.lap_number));
   if(ambiguous.length){
-    assert.equal(source[Math.min(count,source.length)-1].lap_number,count);
+    assert.equal(eligible.at(-1)?.lap_number,count);
     assert.equal(new Set(source.map(x=>x.lap_number)).size,source.length);
-  }else assert(source.length>=count);
+  }else if(!fiaQ1)assert.equal(eligible.length,sparse??count);
   assert.deepEqual(source.filter(x=>ambiguous.includes(x.lap_number)).map(x=>x.lap_number),ambiguous);
-  if(excluded===undefined)assert(source.slice(count).every(x=>x.lap_duration==null));
+  if(excluded===undefined)assert(source.filter(x=>x.lap_number>count).every(x=>x.lap_duration==null));
   const stints=m.stints[id]??[],pit=m.pit[id]??[];
   const s={session_key:k,status:'participated',counts:counts(),classification:official,
     stints,pit_events:pit,...(!m.pitAvailable?{pit_events_available:false}:{}),
@@ -99,15 +107,17 @@ function buildSession(id,key){
   }
   let previous=-Infinity;
   for(const [i,r] of rows.entries()){
-    assert.equal(r.lap_number,i+1+(ambiguous.length?rows[0].lap_number-1:0));
+    if(sparse!==undefined)assert(r.lap_number>(rows[i-1]?.lap_number??0));
+    else if(!fiaQ1)assert.equal(r.lap_number,i+1+(ambiguous.length?rows[0].lap_number-1:0));
     const flags=[];
     let start=ms(r.date_start??pit.find(x=>x.lap_number===r.lap_number)?.date);
-    const next=ms(rows[i+1]?.date_start??source.find(x=>x.lap_number===r.lap_number+1)?.date_start);
+    const next=ms(source.find(x=>x.lap_number===r.lap_number+1)?.date_start);
     if(!Number.isFinite(start)&&i===0&&r.is_pit_out_lap&&r.lap_duration>0&&Number.isFinite(next)){
       start=next-Math.round(r.lap_duration*1000);
       flags.push('estimated_start_from_duration');
-    }else if(!r.date_start&&i===0&&r.lap_duration==null&&
-      (key==='race'&&config.pit_lane_starts?.includes(id)||key==='sprint'&&config.sprint_pit_lane_starts?.includes(id))){
+    }else if(!r.date_start&&r.lap_number===1&&
+      (key==='race'&&config.pit_lane_starts?.includes(id)||key==='sprint'&&config.sprint_pit_lane_starts?.includes(id)||
+       sparse!==undefined&&['race','sprint'].includes(key))){
       // Use the shared start of the race, not the time of the pit exit.
       start=ms(common[key].race_control.find(x=>x.message==='SESSION STARTED')?.date);
       flags.push('start_from_race_control');
@@ -121,7 +131,13 @@ function buildSession(id,key){
     assert(Number.isFinite(start)&&start>=previous,'Invalid start '+[k,id,r.lap_number]);
     if(r.lap_duration==null)flags.push('no_official_duration');
     let end=next,method='next_start';
-    if(Number.isFinite(finish)&&(!Number.isFinite(next)||next-finish>1000)){end=finish;method='start_plus_duration'}
+    if(Number.isFinite(finish)&&(!Number.isFinite(next)||next-finish>1000)){end=finish;method=fiaQ1?'fia_finish_whole_second':'start_plus_duration'}
+    if(fiaQ1)flags.push('fia_finish_whole_second');
+    if(!Number.isFinite(end)&&rows[i+1]){
+      end=ms(rows[i+1].date_start??pit.find(x=>x.lap_number===rows[i+1].lap_number)?.date);
+      assert(Number.isFinite(end),'Missing next lap boundary '+[k,id,r.lap_number]);
+      method='next_recorded_start';
+    }
     if(!Number.isFinite(end)){
       end=Math.max(...Object.values(streams).map(a=>ms(a.at(-1).date)))+1;
       method='end_of_stream';
@@ -187,6 +203,12 @@ const guide={
   context:'outside_laps contains samples outside lap windows. excluded_lap_records holds ambiguous timing records and records beyond the official lap count. The timing field can include deleted times. Use classification for official best times.',
   prediction:'Exclude result, race data and summaries that include the race from pre-race features.'
 };
+if(config.fia_q1_session){
+  const {classification,sector_analysis}=JSON.parse(fs.readFileSync('raw/'+config.fia_q1_session+'_fia_q1.json','utf8'));
+  sources.fia={classification,sector_analysis};
+  guide.example='drivers[0].sessions.qualifying.laps[0].telemetry[0] is the first sample of the pole sitter’s selected Q1 lap.';
+  guide.fia_q1='Only the official Q1 laps are available. FIA durations have millisecond precision. The window start is the finish time reported to the nearest second minus the official duration.';
+}
 const root={event,sources,guide,totals:counts(),by_session:Object.fromEntries(Object.keys(keys).map(k=>[k,counts()])),drivers:[],fp1_only_drivers:[]};
 fs.mkdirSync('drivers',{recursive:true});
 const files=[];
@@ -200,9 +222,11 @@ function encode(x,depth=0){
 
 
 const non_starters=[];
-for(const id of [...starters,...substitutes,...nonStarters,...withdrawn]){
+for(const id of [...starters,...substitutes,...nonStarters,...withdrawn,...lateWithdrawals]){
   const index=ids.indexOf(id);
-  const main=index>=0,d=(main?meta.race:meta.fp1).drivers[id][0];
+  const main=index>=0;
+  const roster=main?meta.race:lateWithdrawals.includes(id)?meta.qualifying:meta.fp1;
+  const d=roster.drivers[id][0];
   const r=meta.race.session_result[id]?.[0],q=meta.qualifying.session_result[id]?.[0];
   const driver={driver_number:id,name:d.first_name+' '+d.last_name,code:d.name_acronym,team:d.team_name,country_code:d.country_code};
   const validQualifying=config.qualifying_disqualifications?.includes(id)?null:q;
@@ -222,11 +246,12 @@ for(const id of [...starters,...substitutes,...nonStarters,...withdrawn]){
       }
     }else profile.sessions[key]=null;
   }
-  const dest='drivers/'+(main?String(index+1).padStart(2,'0'):withdrawn.includes(id)?'WD':'FP1')+'_'+driver.code+'.json';
+  const isWithdrawal=withdrawn.includes(id)||lateWithdrawals.includes(id);
+  const dest='drivers/'+(main?String(index+1).padStart(2,'0'):isWithdrawal?'WD':'FP1')+'_'+driver.code+'.json';
   const data=encode(out);
   fs.writeFileSync(dest,data+'\n');
   profile.file=dest;
-  if(nonStarters.includes(id)||withdrawn.includes(id))non_starters.push(profile);
+  if(nonStarters.includes(id)||isWithdrawal)non_starters.push(profile);
   else {
     files.push(dest);
     root[main?'drivers':'fp1_only_drivers'].push(profile);

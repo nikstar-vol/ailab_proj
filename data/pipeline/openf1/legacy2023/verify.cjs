@@ -1,5 +1,5 @@
 const fs=require('fs'),assert=require('node:assert/strict');
-process.chdir(require('node:path').resolve(__dirname,'../../../data/events/2023/abu_dhabi'));
+process.chdir(require('node:path').resolve(__dirname,'../../../events/2023/abu_dhabi'));
 const load=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 const root=load('Abu_Dhabi_2023_full.json'), brief=load('Abu_Dhabi_2023_overview.json');
 const q={};

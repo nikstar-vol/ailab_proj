@@ -12,7 +12,7 @@ flowchart TD
     F1["OpenF1 API<br/>Timing, telemetry and results"] -->|Download JSON| RAW
 
     subgraph LOCAL["On your computer"]
-        CODE["pipeline/ and config/"] --> ASSEMBLE["Assemble each race weekend"]
+        CODE["data/pipeline/ and data/config/"] --> ASSEMBLE["Assemble each race weekend"]
         RAW[("Raw session files")] --> ASSEMBLE
         ASSEMBLE --> EVENTS[("Local exports<br/>data/events/")]
         EVENTS -->|Verify and build offline| BUILD["One record per driver<br/>for each race they started"]
@@ -31,56 +31,68 @@ flowchart TD
 
 For example, in Abu Dhabi in 2023, Max Verstappen’s best Q1 lap took **84.160 seconds**. The pipeline keeps the full lap profile and records the lap time, speed range and starting position in `features.csv`. His race result goes into a separate file, `targets.csv`, so the model can be evaluated without giving it the answer.
 
-All four outputs live in `data/derived/`. Downloading and assembling race weekends are separate steps. Once the exports are in place, you can rebuild the tables offline with `node pipeline/run.cjs all`.
+All four outputs live in `data/derived/`. Downloading and assembling race weekends are separate steps. Once the exports are in place, you can rebuild the tables offline with `node data/pipeline/run.cjs all`.
 
 ## Current status
 
-The local dataset covers **28 Grands Prix** and 28 drivers. Each row represents one driver who started a race. Eight starters had no official Q1 time and remain in the dataset with a missing profile.
+The local dataset covers **50 Grands Prix** and 28 drivers. Each row represents one driver who started a race. Of 991 starts, 975 have an official Q1 time and 974 have usable telemetry. George Russell's Miami 2025 lap has a valid time but the car feed contains only zeros.
 
 | Season | Grands Prix | Starts | Best Q1 laps with telemetry |
 |---|---:|---:|---:|
 | 2023 · Bahrain and Abu Dhabi | 2 | 40 | 39 |
 | 2024 · Full season | 24 | 476 | 469 |
-| 2025 · Japan and Abu Dhabi | 2 | 40 | 40 |
-| **Total** | **28** | **556** | **548** |
+| 2025 · Full season | 24 | 475 | 466 |
+| **Total** | **50** | **991** | **974** |
 
-All 28 qualifying sessions and races are available. In 2024, 23 practice, sprint qualifying or sprint sessions have incomplete streams. See the [coverage by event](docs/session.md#weekend-coverage) for details. Distance resampling and model training are still planned.
+All 50 events have Q1 results and final race classifications. For Baku 2025 the FIA records give lap finish timestamps only to whole seconds. Check the [coverage by event](docs/session.md#weekend-coverage) for timing limitations and incomplete sessions. [Notebook 02](ai/preprocessing/notebooks/02_q1_profiles.ipynb) resamples Q1 profiles at 100 points per lap in memory. [Notebook 03](ai/neural_network/03_q1_mlp.ipynb) builds a PyTorch classifier with training disabled by default.
 
 ## Repository layout
 
 ```text
-ailab_proj/
-├── config/          Event definitions and persistent driver IDs
+AIlab/
 ├── data/
-│   ├── events/      Local exports by season and circuit
-│   └── derived/     Q1 samples, features and labels
-├── pipeline/        Data collection, assembly and verification
-├── preprocessing/   Independent workspace for manual experiments
-├── tests/           Dataset checks and regression tests
-├── docs/            Research notes and experiment designs
-└── archive/         Original single-driver example script
+│   ├── config/           Event definitions and persistent driver IDs
+│   ├── pipeline/         OpenF1 downloads, assembly and verification
+│   ├── events/           Local exports by season and circuit
+│   ├── derived/          Q1 samples, features and labels
+│   ├── tests/            Dataset checks and regression tests
+│   └── archive/          Original example and local season snapshots
+├── ai/
+│   ├── preprocessing/    Feature preparation and exploration
+│   │   ├── input/        Local copies for manual experiments
+│   │   ├── notebooks/    Exploration (01) and lap profiles (02)
+│   │   └── output/       Local snapshots and plots
+│   └── neural_network/   PyTorch classifier, notebook 03 and training script
+└── docs/                 Shared research notes
 ```
 
 ## Getting started
 
-Use **Node.js 24**. No package installation is required. The dataset stays local, so a fresh clone contains only the folder structure under `data/`.
+Run commands from the project root. The data pipeline uses **Node.js 24** with built-in modules only. Git includes the code and registries. Event exports, derived tables and experiment snapshots stay local.
 
 To check the feature and label rules without downloading data, run
 
 ```sh
-node --test --test-name-pattern="outcomes" tests/pipeline.test.cjs
+node --test --test-name-pattern="outcomes" data/tests/pipeline.test.cjs
 ```
 
-With the [local event exports](docs/pipeline.md) in place, run the full pipeline from the repository root.
+With the [local event exports](data/README.md) in place, run the full pipeline.
 
 ```sh
-node pipeline/run.cjs all
+node data/pipeline/run.cjs all
+```
+
+Once the four tables are in `data/derived/`, use Python with NumPy, pandas, scikit-learn and PyTorch to check preprocessing and the classifier. Both commands work in memory. Training is off by default.
+
+```sh
+python ai/preprocessing/q1_preprocessing.py
+python ai/neural_network/train_q1.py
 ```
 
 ## Documentation
 
-- [Pipeline guide](docs/pipeline.md) — required files, commands and output schemas
-- [ML data preparation guide](docs/ml-data-preparation.md) — an example of missing-value handling, exploratory checks and the F1 train/validation/test workflow
-- [Preprocessing guide](preprocessing/README.md) — telemetry fields, timestamps and sample laps
+- [Pipeline guide](data/README.md) — required files, commands and output schemas
+- [ML data preparation guide](ai/preprocessing/ml-data-preparation.md) — an example of missing-value handling, exploratory checks and the F1 train/validation/test workflow
+- [Preprocessing guide](ai/preprocessing/README.md) — telemetry fields, timestamps and sample laps
 - [Research notes](docs/session.md) — verified coverage, missing data and next steps
-- [Original experiment plan](docs/F1_MLP_PCA_Session.md) and [driver card design](docs/F1_Driver_Card.md) — proposed features and model comparisons
+- [Original experiment plan](ai/neural_network/F1_MLP_PCA_Session.md) and [driver card design](ai/preprocessing/F1_Driver_Card.md) — proposed features and model comparisons

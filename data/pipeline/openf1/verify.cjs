@@ -10,7 +10,10 @@ assert.deepEqual(root.event.pending_sessions,config.pending_sessions);
 assert.deepEqual(Object.keys(root.by_session),Object.keys(keys));
 assert.deepEqual(brief.unavailable_pit_sessions,config.unavailable_pit_sessions);
 const nonStarters=root.non_starters??[];
-assert.deepEqual(nonStarters.map(d=>d.driver.driver_number),[...(config.dns??[]),...(config.withdrawn??[]),...(config.replacements??[]).map(x=>x.out)]);
+assert.deepEqual(nonStarters.map(d=>d.driver.driver_number),[
+  ...(config.dns??[]),...(config.withdrawn??[]),...(config.replacements??[]).map(x=>x.out),
+  ...(config.post_qualifying_withdrawals??[])
+]);
 for(const d of [...root.drivers,...nonStarters]){
   const i=config.grid.indexOf(d.driver.driver_number);
   if(i<0){
@@ -57,6 +60,9 @@ for(const [key,k] of Object.entries(keys)) {
     const ambiguous=config.ambiguous_laps?.[k]?.[id]??[];
     const records=rawLaps[id]??[];
     const expectedLaps=records.filter(l=>l.lap_number<=(s.classification?.number_of_laps??0)&&!ambiguous.includes(l.lap_number)).length;
+    const sparse=config.sparse_timing?.[k]?.[id];
+    if(sparse!==undefined)assert.equal(expectedLaps,sparse);
+    if(config.fia_q1_session===k)assert.equal(expectedLaps,d.pre_race.qualifying_seconds.Q1===null?0:1);
     assert.equal(s.laps.length,expectedLaps);
     assert.equal(s.laps.length+s.excluded_lap_records.length,records.length);
     assert.deepEqual(s.excluded_lap_records.filter(l=>ambiguous.includes(l.lap_number)).map(l=>l.lap_number),ambiguous);
@@ -74,6 +80,12 @@ for(const [key,k] of Object.entries(keys)) {
       laps++;
       const start=Date.parse(l.window.start_utc),end=Date.parse(l.window.end_utc);
       assert(start>=prev&&end>start);
+      if(config.fia_q1_session===k){
+        assert.equal(l.timing.source,'fia_finish_whole_second');
+        assert.equal(l.window.method,'fia_finish_whole_second');
+        assert.equal(end-start,Math.round(l.timing.lap_duration*1000));
+        assert.equal(l.matches_official_best,true);
+      }
       prev=end;
       if(!l.telemetry.length||!l.location.length)empty.push([id,k,l.lap_number,l.telemetry.length,l.location.length]);
       for(const a of [l.telemetry,l.location]) {

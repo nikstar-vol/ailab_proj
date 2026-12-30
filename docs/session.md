@@ -1,16 +1,22 @@
 # Formula 1 research notes · 2023–2025
 
-**Manual preprocessing.** The [independent workspace](../preprocessing/README.md) is reserved for the user’s own preprocessing code. The Q1 inventory and samples in `preprocessing/input/` are a snapshot of the 60 Abu Dhabi entries. The main pipeline leaves these copies unchanged. Use `data/derived/` for the expanded sample.
+**Manual preprocessing.** The [independent workspace](../ai/preprocessing/README.md) is reserved for the user’s own preprocessing code. The Q1 inventory and samples in `ai/preprocessing/input/` are a snapshot of the 60 Abu Dhabi entries. The main pipeline leaves these copies unchanged. Use `data/derived/` for the expanded sample.
 
-**Current status.** The four files in `data/derived/` cover 556 starts across 28 Grands Prix. The 548 official best Q1 laps contain 176,210 car samples. Eight starters had no official Q1 time, including Logan Sargeant in Abu Dhabi 2023. Their rows have `q1_missing = 1`, empty time and speed fields and a `null` profile. Distance resampling, PCA on full profiles and MLP training are still pending.
+**Current status.** The four files in `data/derived/` cover 991 starts across 50 Grands Prix. There are 975 official best Q1 times and 974 usable profiles with 309,220 car samples and 315,879 location records. Sixteen starters had no official Q1 time. One further car feed was entirely zero. The local notebook snapshots in `ai/preprocessing/output/` cover the same starts. PCA on full profiles and MLP training are still pending.
 
-**Exploratory PCA.** The [Q1 notebook](../preprocessing/src/01_q1_exploration.ipynb) uses six lap summaries and fits scaling and PCA on 351 profiles from the first 18 races. The next four races supply 79 profiles and the last six supply 118. The first two components explain 76.5% of training variance. Differences between race means account for 95.7% of the variation in this plane. After subtracting each race mean and fitting again, the first two components explain 55.4% of the remaining training variance. The podium groups overlap in both views. These descriptive results use the actual starter roster. Check late withdrawals against the forecast cutoff before evaluating predictions.
+**Profile preprocessing.** [Notebook 02](../ai/preprocessing/notebooks/02_q1_profiles.ipynb) samples six car channels at 100 evenly spaced fractions of lap distance. This first experiment keeps 358 training, 80 validation and 553 test starts across 18, 4 and 28 races. Each row has 600 profile values and seven context and missingness features. Training rows supply the fill means and scales. Separate flags distinguish a missing Q1 time from missing telemetry. The notebook works on in-memory copies and leaves the exports and snapshots unchanged.
 
-**Project migration.** The event exports moved to `data/events/`, the initial Verstappen experiment to `archive/` and the scripts to `pipeline/`. Checksums of the four data collections matched before and after the move, covering 491 files excluding scripts. All 60 rows of the original Q1 inventory retained their values. Paths changed and `driver_id` was added. A subsequent English translation updated the explanatory text in the exports and generators. See the [pipeline guide](pipeline.md) for commands and output schemas.
+**Untrained MLP.** [Notebook 03](../ai/neural_network/03_q1_mlp.ipynb) uses 607 inputs, two hidden layers with 128 and 64 neurons, ReLU, 30% dropout after each activation and four output logits. The default run checks a synthetic batch and leaves the initial weights unchanged. The optional training code uses Adam, class weights from the training split and early stopping on validation loss. No model performance has been measured.
+
+**Exploratory PCA.** The [Q1 notebook](../ai/preprocessing/notebooks/01_q1_exploration.ipynb) uses six lap summaries and fits scaling and PCA on 351 profiles from the first 18 races. The next four races supply 79 validation profiles. The remaining 28 races supply 544 held-out profiles. Expanding the archive left the training and validation races unchanged. The first two components explain 76.5% of training variance. These descriptive results use the actual starter roster. Check late withdrawals against the forecast cutoff before evaluating predictions.
+
+**Earlier 28-race snapshot.** The previous held-out set had 118 profiles from six races. Differences between race means accounted for 95.7% of the variation in the two-component plane. After subtracting each race mean and fitting again, the first two components explained 55.4% of the remaining training variance. The podium groups overlapped in both views.
+
+**Project migration.** The event exports moved to `data/events/`, the initial Verstappen experiment to `data/archive/` and the scripts to `data/pipeline/`. Checksums of the four data collections matched before and after the move, covering 491 files excluding scripts. All 60 rows of the original Q1 inventory retained their values. Paths changed and `driver_id` was added. A subsequent English translation updated the explanatory text in the exports and generators. See the [pipeline guide](../data/README.md) for commands and output schemas.
 
 ## Weekend coverage
 
-| Event (meeting key) | Laps | Car samples | Location records | Official best Q1 laps | Car samples per best Q1 lap |
+| Event (meeting key) | Laps | Car samples | Location records | Usable Q1 profiles | Car samples per profile |
 |---|---:|---:|---:|---:|---:|
 | Bahrain 2023 (1141) | 2,555 | 2,255,560 | 2,296,740 | 20 | 345–359 |
 | Abu Dhabi 2023 (1226) | 2,625 | 2,123,827 | 2,186,302 | 19 | 312–326 |
@@ -38,15 +44,39 @@
 | Las Vegas 2024 (1250) | 1,285 | 1,088,360 | 1,118,860 | 20 | 341–361 |
 | Qatar 2024 (1251) | 1,313 | 1,041,522 | 1,057,778 | 20 | 295–323 |
 | Abu Dhabi 2024 (1252) | 2,614 | 2,095,973 | 2,161,855 | 20 | 307–324 |
+| Australia 2025 (1254) | 2,549 | 2,151,680 | 2,216,946 | 18 | 279–302 |
+| China 2025 (1255) | 2,267 | 2,006,730 | 2,057,678 | 20 | 338–347 |
 | Japan 2025 (1256) | 2,409 | 2,016,880 | 2,068,680 | 20 | 314–339 |
+| Bahrain 2025 (1257) | 2,605 | 2,153,470 | 2,205,353 | 20 | 330–349 |
+| Saudi Arabia 2025 (1258) | 2,410 | 2,104,100 | 2,154,951 | 20 | 323–345 |
+| Miami 2025 (1259) | 1,848 | 2,110,560 | 2,177,320 | 19 | 327–344 |
+| Emilia Romagna 2025 (1260) | 2,793 | 2,166,840 | 2,245,240 | 19 | 274–289 |
+| Monaco 2025 (1261) | 3,569 | 2,121,220 | 2,181,728 | 20 | 257–276 |
+| Spain 2025 (1262) | 2,787 | 1,900,102 | 1,959,605 | 19 | 268–279 |
+| Canada 2025 (1263) | 3,342 | 2,104,260 | 2,176,940 | 20 | 265–278 |
+| Austria 2025 (1264) | 3,153 | 2,139,928 | 2,204,976 | 19 | 238–246 |
+| Great Britain 2025 (1277) | 2,447 | 2,138,000 | 2,207,984 | 19 | 303–332 |
+| Belgium 2025 (1265) | 2,090 | 2,326,944 | 2,384,092 | 20 | 367–390 |
+| Hungary 2025 (1266) | 3,097 | 1,990,520 | 2,049,276 | 20 | 276–296 |
+| Netherlands 2025 (1267) | 3,077 | 2,102,352 | 2,158,722 | 19 | 257–277 |
+| Italy 2025 (1268) | 2,720 | 1,963,548 | 2,049,106 | 19 | 288–307 |
+| Azerbaijan 2025 (1269) | 2,122 | 2,388,514 | 2,432,032 | 19 | 370–395 |
+| Singapore 2025 (1270) | 2,764 | 2,120,720 | 2,194,410 | 18 | 323–342 |
+| United States 2025 (1271) | 2,348 | 2,053,540 | 2,146,240 | 19 | 333–355 |
+| Mexico 2025 (1272) | 3,231 | 2,129,880 | 2,190,900 | 20 | 276–294 |
+| Brazil 2025 (1273) | 2,887 | 2,165,224 | 2,180,084 | 19 | 261–272 |
+| Las Vegas 2025 (1274) | 2,421 | 2,040,560 | 2,115,868 | 20 | 422–446 |
+| Qatar 2025 (1275) | 2,657 | 1,960,058 | 2,030,624 | 20 | 295–317 |
 | Abu Dhabi 2025 (1276) | 2,884 | 2,064,500 | 2,109,480 | 20 | 299–323 |
-| **Total** | **64,551** | **51,395,507** | **52,654,568** | **548** | **234–449** |
+| **Total** | **123,735** | **97,734,257** | **100,374,643** | **974** | **234–449** |
+
+The 2025 archive covers all 120 sessions across 24 Grands Prix. The exports include 24 qualifying sessions, 24 races, 6 sprints, 6 sprint qualifying sessions and 60 practice sessions. The season checks below describe gaps in the source records.
 
 The 2024 season covers all 24 qualifying sessions and races, with 476 starts and 469 profiles. The archive includes 97 of 120 sessions. The registry lists 23 incomplete practice and sprint sessions under `pending_sessions`. Totals include FP1-only participants, non-starters and samples outside lap windows. The Q1 inventory covers race starters only. Its `file` field is relative to the project root. `q1_lap` is the qualifying lap number. `window_delta_ms` is the window duration minus the official lap time in milliseconds.
 
-The Q1 inventory excludes race results. All four files use the composite key `(meeting_key, driver_id)`. The [driver registry](../config/drivers.json) has 28 persistent local IDs. Jack Doohan retains the same ID with car 61 in Abu Dhabi 2024 and car 7 in Japan 2025. Nyck de Vries joins the sample in Bahrain 2023.
+The Q1 inventory excludes race results. All four files use the composite key `(meeting_key, driver_id)`. The [driver registry](../data/config/drivers.json) has 28 persistent local IDs. Jack Doohan retains the same ID with car 61 in Abu Dhabi 2024 and car 7 in Japan 2025. Nyck de Vries joins the sample in Bahrain 2023.
 
-The exports cover 2,337 driver-session pairs. Australia has 97 because Sargeant withdrew after FP2. We compared individual drivers with the full JSON and both sample streams with the [OpenF1](https://openf1.org/docs/) downloads. The [event registry](../config/events.json) stores session keys and reference values for starting positions, Q1 times, race classifications and lap counts. The following official Formula 1 records cover the standard adapter. Abu Dhabi 2023 has a separate section below.
+The exports cover 4,536 driver-session pairs with sample streams. Australia 2024 has 97 because Sargeant withdrew after FP2. We compared individual drivers with the full JSON and both sample streams with the [OpenF1](https://openf1.org/docs/) downloads. The [event registry](../data/config/events.json) stores session keys and reference values for starting positions, Q1 times, race classifications and lap counts. The following official Formula 1 records cover the standard adapter. Abu Dhabi 2023 has a separate section below.
 
 | Event | Grid | Qualifying | Race |
 |---|---|---|---|
@@ -75,8 +105,41 @@ The exports cover 2,337 driver-session pairs. Australia has 97 because Sargeant 
 | Las Vegas 2024 | [Starting grid](https://www.formula1.com/en/results/2024/races/1250/las-vegas/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2024/races/1250/las-vegas/qualifying) | [Classification](https://www.formula1.com/en/results/2024/races/1250/las-vegas/race-result) |
 | Qatar 2024 | [Starting grid](https://www.formula1.com/en/results/2024/races/1251/qatar/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2024/races/1251/qatar/qualifying) | [Classification](https://www.formula1.com/en/results/2024/races/1251/qatar/race-result) |
 | Abu Dhabi 2024 | [Starting grid](https://www.formula1.com/en/results/2024/races/1252/abu-dhabi/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2024/races/1252/abu-dhabi/qualifying) | [Classification](https://www.formula1.com/en/results/2024/races/1252/abu-dhabi/race-result) |
+| Australia 2025 | [Starting grid](https://www.formula1.com/en/results/2025/races/1254/australia/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2025/races/1254/australia/qualifying) | [Classification](https://www.formula1.com/en/results/2025/races/1254/australia/race-result) |
+| China 2025 | [Starting grid](https://www.formula1.com/en/results/2025/races/1255/china/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2025/races/1255/china/qualifying) | [Classification](https://www.formula1.com/en/results/2025/races/1255/china/race-result) |
 | Japan 2025 | [Starting grid](https://www.formula1.com/en/results/2025/races/1256/japan/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2025/races/1256/japan/qualifying) | [Classification](https://www.formula1.com/en/results/2025/races/1256/japan/race-result) |
+| Bahrain 2025 | [Starting grid](https://www.formula1.com/en/results/2025/races/1257/bahrain/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2025/races/1257/bahrain/qualifying) | [Classification](https://www.formula1.com/en/results/2025/races/1257/bahrain/race-result) |
+| Saudi Arabia 2025 | [Starting grid](https://www.formula1.com/en/results/2025/races/1258/saudi-arabia/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2025/races/1258/saudi-arabia/qualifying) | [Classification](https://www.formula1.com/en/results/2025/races/1258/saudi-arabia/race-result) |
+| Miami 2025 | [Starting grid](https://www.formula1.com/en/results/2025/races/1259/miami/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2025/races/1259/miami/qualifying) | [Classification](https://www.formula1.com/en/results/2025/races/1259/miami/race-result) |
+| Emilia Romagna 2025 | [Starting grid](https://www.formula1.com/en/results/2025/races/1260/emilia-romagna/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2025/races/1260/emilia-romagna/qualifying) | [Classification](https://www.formula1.com/en/results/2025/races/1260/emilia-romagna/race-result) |
+| Monaco 2025 | [Starting grid](https://www.formula1.com/en/results/2025/races/1261/monaco/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2025/races/1261/monaco/qualifying) | [Classification](https://www.formula1.com/en/results/2025/races/1261/monaco/race-result) |
+| Spain 2025 | [Starting grid](https://www.formula1.com/en/results/2025/races/1262/spain/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2025/races/1262/spain/qualifying) | [Classification](https://www.formula1.com/en/results/2025/races/1262/spain/race-result) |
+| Canada 2025 | [Starting grid](https://www.formula1.com/en/results/2025/races/1263/canada/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2025/races/1263/canada/qualifying) | [Classification](https://www.formula1.com/en/results/2025/races/1263/canada/race-result) |
+| Austria 2025 | [Starting grid](https://www.formula1.com/en/results/2025/races/1264/austria/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2025/races/1264/austria/qualifying) | [Classification](https://www.formula1.com/en/results/2025/races/1264/austria/race-result) |
+| Great Britain 2025 | [Starting grid](https://www.formula1.com/en/results/2025/races/1277/great-britain/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2025/races/1277/great-britain/qualifying) | [Classification](https://www.formula1.com/en/results/2025/races/1277/great-britain/race-result) |
+| Belgium 2025 | [Starting grid](https://www.formula1.com/en/results/2025/races/1265/belgium/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2025/races/1265/belgium/qualifying) | [Classification](https://www.formula1.com/en/results/2025/races/1265/belgium/race-result) |
+| Hungary 2025 | [Starting grid](https://www.formula1.com/en/results/2025/races/1266/hungary/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2025/races/1266/hungary/qualifying) | [Classification](https://www.formula1.com/en/results/2025/races/1266/hungary/race-result) |
+| Netherlands 2025 | [Starting grid](https://www.formula1.com/en/results/2025/races/1267/netherlands/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2025/races/1267/netherlands/qualifying) | [Classification](https://www.formula1.com/en/results/2025/races/1267/netherlands/race-result) |
+| Italy 2025 | [Starting grid](https://www.formula1.com/en/results/2025/races/1268/italy/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2025/races/1268/italy/qualifying) | [Classification](https://www.formula1.com/en/results/2025/races/1268/italy/race-result) |
+| Azerbaijan 2025 | [Starting grid](https://www.formula1.com/en/results/2025/races/1269/azerbaijan/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2025/races/1269/azerbaijan/qualifying) | [Classification](https://www.formula1.com/en/results/2025/races/1269/azerbaijan/race-result) |
+| Singapore 2025 | [Starting grid](https://www.formula1.com/en/results/2025/races/1270/singapore/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2025/races/1270/singapore/qualifying) | [Classification](https://www.formula1.com/en/results/2025/races/1270/singapore/race-result) |
+| United States 2025 | [Starting grid](https://www.formula1.com/en/results/2025/races/1271/united-states/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2025/races/1271/united-states/qualifying) | [Classification](https://www.formula1.com/en/results/2025/races/1271/united-states/race-result) |
+| Mexico 2025 | [Starting grid](https://www.formula1.com/en/results/2025/races/1272/mexico/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2025/races/1272/mexico/qualifying) | [Classification](https://www.formula1.com/en/results/2025/races/1272/mexico/race-result) |
+| Brazil 2025 | [Starting grid](https://www.formula1.com/en/results/2025/races/1273/brazil/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2025/races/1273/brazil/qualifying) | [Classification](https://www.formula1.com/en/results/2025/races/1273/brazil/race-result) |
+| Las Vegas 2025 | [Starting grid](https://www.formula1.com/en/results/2025/races/1274/las-vegas/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2025/races/1274/las-vegas/qualifying) | [Classification](https://www.formula1.com/en/results/2025/races/1274/las-vegas/race-result) |
+| Qatar 2025 | [Starting grid](https://www.formula1.com/en/results/2025/races/1275/qatar/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2025/races/1275/qatar/qualifying) | [Classification](https://www.formula1.com/en/results/2025/races/1275/qatar/race-result) |
 | Abu Dhabi 2025 | [Starting grid](https://www.formula1.com/en/results/2025/races/1276/abu-dhabi/starting-grid) | [Qualifying times](https://www.formula1.com/en/results/2025/races/1276/abu-dhabi/qualifying) | [Classification](https://www.formula1.com/en/results/2025/races/1276/abu-dhabi/race-result) |
+
+### 2025 season checks
+
+- **Starters.** The 24 races contribute 475 starts. Hadjar in Australia, Sainz in Austria, Colapinto in Great Britain and Hülkenberg in Italy did not start. Stroll withdrew after qualifying in Spain. The [final FIA grid for Spain](https://www.fia.com/system/files/decision-document/2025_spanish_grand_prix_-_final_starting_grid.pdf) puts Bearman 14th. The final grid also differs from the OpenF1 order in Hungary, the Netherlands, Italy, Singapore and Brazil.
+- **Official Q1 times.** Eight starters lack a valid time. They are Bearman in Australia, Tsunoda in Emilia Romagna, Stroll in the Netherlands, Ocon in Azerbaijan, Sainz and Albon in Singapore, Hadjar in the United States and Bortoleto in Brazil. The remaining 467 times match the qualifying classifications. Stroll set 72.517 s on laps 4 and 11 in Canada. The profile uses lap 4, the first occurrence.
+- **Missing car feed.** Russell recorded 87.014 s in Miami. All six car channels were zero for all 332 samples on that lap. Keep the raw records and official time. In the derived files, `q1_missing = 0`, the speed fields are blank, `profile = null` and `flags` includes `zeroed_telemetry`.
+- **Miami race timing.** OpenF1 has gaps in the lap list. For example, Verstappen's lap 1 is followed by lap 26. The samples in between remain in `outside_laps`. The completed lap count comes from the race classification.
+- **Belgian sprint.** The OpenF1 `pit` endpoint returned HTTP 404 for session `9934`. The flag `pit_events_available = false` means pit activity is unknown.
+- **Spanish FP3.** Missing or repeated UTC start times make the first lap windows unreliable for 19 drivers in session `9966`. The 68 ambiguous records remain in `excluded_lap_records`. They do not count towards the lap totals.
+- **Baku.** The OpenF1 qualifying lap list was unavailable. The [FIA timing procedure](../data/README.md#adding-another-event) supplies the 19 valid Q1 windows. The event lap count includes only those 19 qualifying laps. The flag `fia_finish_whole_second` distinguishes their estimated window boundaries.
+- **Race results.** The labels use final classifications, including the disqualifications in China, Bahrain and Las Vegas. In Las Vegas, Verstappen, Russell and Antonelli receive 1, 2 and 3. Norris and Piastri remain starters with class 0.
 
 ### New circuits
 
@@ -102,9 +165,9 @@ The exports cover 2,337 driver-session pairs. Australia has 97 because Sargeant 
 
 ### Reproduce the checks
 
-Run `node pipeline/run.cjs check` from the project root to check derived outputs without writing files. Run `node pipeline/run.cjs all` to verify the event exports, regenerate derived files and test them. Both commands work offline. Full verification uses a separate process for each event.
+Run `node data/pipeline/run.cjs check` from the project root to check derived outputs without writing files. Run `node data/pipeline/run.cjs all` to verify the event exports, regenerate derived files and test them. Both commands work offline. Full verification uses a separate process for each event.
 
-The [downloader](../pipeline/openf1/download.cjs) and [assembler](../pipeline/openf1/assemble.cjs) accept meeting keys. They run separately. Assembly overwrites the selected event's exports. Abu Dhabi 2023 has its own scripts.
+The [downloader](../data/pipeline/openf1/download.cjs) and [assembler](../data/pipeline/openf1/assemble.cjs) accept meeting keys. They run separately. Assembly overwrites the selected event's exports. Abu Dhabi 2023 has its own scripts.
 
 ## Research questions
 
@@ -125,7 +188,7 @@ Use Abu Dhabi 2023 to validate the processing steps and compare results at the s
 | [API responses](../data/events/2023/abu_dhabi/raw/) | OpenF1 data by session, batch and driver. Concatenating batch files and extracted individual records would double-count samples |
 | Lap quality details (`quality.json`) | Session, driver number, lap, flags, window end method, sample count and maximum gap in seconds |
 
-Use `data/events/2023/abu_dhabi` for analysis. The original sample in `archive/AbuDhabi_2023_VER` is already part of the combined dataset.
+Use `data/events/2023/abu_dhabi` for analysis. The original sample in `data/archive/AbuDhabi_2023_VER` is already part of the combined dataset.
 
 ### Verification results
 
@@ -160,14 +223,14 @@ The `timing` object contains lap and sector times. The `compound` field identifi
 4. Prevent leakage. Use only pre-start information. Assign `target` values 1–3 to podium finishers and 0 to all other starters. The Abu Dhabi 2023 reference order is VER, LEC, RUS. Exclude the current race data, final points and full-weekend summaries.
 5. Split whole events chronologically. Fit imputation, standardization and PCA on training events only. Compare the grid baseline with MLPs using context alone, engineered features, the full profile and PCA of the same profile. Measure winner accuracy, correct podium picks and exact P1–P3 order.
 
-Twenty-eight races yield 28 winners and 84 podium labels. Three of the events took place at Yas Marina. This sample supports pipeline checks but is too small for a reliable estimate of generalization.
+Fifty races yield 50 winners and 150 podium labels. Three of the events took place at Yas Marina. Report the number of independent races alongside any evaluation metric.
 
 ### Verify Abu Dhabi 2023 separately
 
 From the project root, run the local verifier without downloading data again.
 
 ```powershell
-node --max-old-space-size=7000 .\pipeline\openf1\legacy2023\verify.cjs
+node --max-old-space-size=7000 .\data\pipeline\openf1\legacy2023\verify.cjs
 ```
 
-Expect 100 driver-session pairs, 2,625 laps and four empty windows for car 3 in session 9191. The [splitter](../pipeline/openf1/legacy2023/split.cjs), [assembler](../pipeline/openf1/legacy2023/assemble.cjs) and [verifier](../pipeline/openf1/legacy2023/verify.cjs) are specific to this weekend.
+Expect 100 driver-session pairs, 2,625 laps and four empty windows for car 3 in session 9191. The [splitter](../data/pipeline/openf1/legacy2023/split.cjs), [assembler](../data/pipeline/openf1/legacy2023/assemble.cjs) and [verifier](../data/pipeline/openf1/legacy2023/verify.cjs) are specific to this weekend.

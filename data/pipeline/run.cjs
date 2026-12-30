@@ -3,10 +3,10 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 const {spawnSync} = require('node:child_process');
 const events = require('../config/events.json');
-const root = path.resolve(__dirname, '..');
+const root = path.resolve(__dirname, '../..');
 const command = process.argv[2] ?? 'all';
 if (process.argv.length > 3 || !['all', 'verify', 'build', 'check'].includes(command)) {
-  console.error('node pipeline/run.cjs [all|verify|build|check]');
+  console.error('node data/pipeline/run.cjs [all|verify|build|check]');
   process.exit(2);
 }
 assert.equal(new Set(events.map(e=>e.meeting_key)).size, events.length, 'Duplicate event');
@@ -26,8 +26,8 @@ for (const event of events) {
   }
   if (command === 'verify' || command === 'all') {
     assert(['legacy2023','standard'].includes(adapter), 'Unknown source verifier for '+folder);
-    const args = adapter === 'legacy2023' ? ['pipeline/openf1/legacy2023/verify.cjs']
-      : ['pipeline/openf1/verify.cjs', String(meeting_key)];
+    const args = adapter === 'legacy2023' ? ['data/pipeline/openf1/legacy2023/verify.cjs']
+      : ['data/pipeline/openf1/verify.cjs', String(meeting_key)];
     console.log('Verifying source data', folder);
     runNode(['--max-old-space-size=7000', ...args]);
   }
@@ -46,5 +46,5 @@ if (command !== 'verify') {
     assert(fs.readFileSync(file,'utf8') === content, 'Out of date: '+file);
     console.log(command === 'check' ? 'Verified' : 'Saved', name);
   }
-  runNode(['--test','tests/pipeline.test.cjs']);
+  runNode(['--test','data/tests/pipeline.test.cjs']);
 }

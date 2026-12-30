@@ -21,9 +21,9 @@
 ## 3. Dataset Rules
 
 - Download events, change data or train models only within the requested scope. Include 2026 only on request.
-- Follow the [pipeline guide](docs/pipeline.md). Keep datasets and snapshots local and out of Git.
-- See the [ML data preparation guide](docs/ml-data-preparation.md) for exploratory analysis, feature and label alignment, and preprocessing by split.
-- Run one [OpenF1 downloader](pipeline/openf1/download.cjs). Reuse validated datasets and batches when they cover the request.
+- Follow the [pipeline guide](data/README.md). Keep datasets and snapshots local and out of Git.
+- See the [ML data preparation guide](ai/preprocessing/ml-data-preparation.md) for exploratory analysis, feature and label alignment, and preprocessing by split.
+- Run one [OpenF1 downloader](data/pipeline/openf1/download.cjs). Reuse validated datasets and batches when they cover the request.
 - For telemetry and location, use one session and its sorted roster. Limit batches to 5 drivers in races and 10 otherwise.
 - Wait at least 2.2 seconds between requests and retries. Increase retry delays and stop after five attempts.
 - On 429, pause all workers for at least 15 seconds or `Retry-After`, whichever is longer.
@@ -31,7 +31,7 @@
 - Use one row per starter keyed by `(meeting_key, driver_id)` and only official best Q1 laps.
 - Preserve missing values. Fix generators instead of editing generated data by hand.
 - Use only pre-race features. Exclude identifiers and race outcomes. Split whole events chronologically. Fit all preprocessing, including imputation, scaling and PCA, on training events only.
-- Leave [manual preprocessing](preprocessing/README.md) to the user unless asked. Keep it outside automated builds.
+- Leave [manual preprocessing](ai/preprocessing/README.md) to the user unless asked. Keep it outside automated builds.
 
 ## 4. Verification
 
@@ -40,7 +40,7 @@
 - Define expected results before implementation. Run checks from the project root and investigate failures before changing tests.
 - Exercise the changed code through its normal entry point. Compare a small example with an independently calculated result.
 - Test relevant edge cases, including missing inputs, invalid records and retries. Check that existing callers still work.
-- Use `node:test` and `node:assert/strict`. For pipeline changes, run `node --test tests/pipeline.test.cjs` with local data. Without it, run the README's `outcomes` test and report what remains unverified.
+- Use `node:test` and `node:assert/strict`. For pipeline changes, run `node --test data/tests/pipeline.test.cjs` with local data. Without it, run the README's `outcomes` test and report what remains unverified.
 - For ML code, verify input and output shapes, label alignment and loss on a small batch. For docs, check links and command syntax.
 - Report changed paths, checks and limitations in Russian. Distinguish verified results from hypotheses and plans.
 
@@ -51,10 +51,10 @@
 - Trace sample rows to official Q1 times, lap records and telemetry. Check deleted and reinstated laps and missing profiles.
 - Match targets to official results. Verify P1–P3 and class 0 for other starters. Check every feature against the pre-race cutoff.
 - Verify that event splits are chronological and disjoint. Check that preprocessing and PCA used training events only.
-- For source data, assembly or path changes, run `node pipeline/run.cjs all`. For features or targets, run `node pipeline/run.cjs build` then `node pipeline/run.cjs check`.
+- For source data, assembly or path changes, run `node data/pipeline/run.cjs all`. For features or targets, run `node data/pipeline/run.cjs build` then `node data/pipeline/run.cjs check`.
 
 ### 4.3. Pre-commit Verification
 
-1. Check branch and status. Stage only requested edits. Use an isolated index if needed to preserve unrelated staged work. Exclude secrets, local data and notebook outputs with data. Allow only empty `.gitkeep` files under `data/`, `preprocessing/input/` and `preprocessing/output/`.
+1. Check branch and status. Stage only requested edits. Use an isolated index if needed to preserve unrelated staged work. Exclude secrets, local data and notebook outputs with data. Allow only empty `.gitkeep` files under `data/events/`, `data/derived/`, `ai/preprocessing/input/` and `ai/preprocessing/output/`. Keep only scripts from `data/archive/` in Git.
 2. Inspect the full staged diff. Run `git diff --cached --check` and relevant checks on the staged version, in isolation if needed. Get independent Astra review of the diff and results.
 3. Recheck the diff. Repeat affected checks and review if it changed. Commit only after checks pass and Astra approves. Confirm committed files and preserve unrelated work.

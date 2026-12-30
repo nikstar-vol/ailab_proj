@@ -2,14 +2,22 @@ const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const identities = require('../config/drivers.json');
-const root = path.resolve(__dirname, '..');
+const root = path.resolve(__dirname, '../..');
 const load = file => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
 
-function selectQ1(qualifying, official, driverNumber, messages, disqualified=false) {
+function selectQ1(qualifying, official, driverNumber, messages, disqualified=false, tiedLaps) {
   const matches = qualifying.laps.filter(l => l.segment === 'Q1' && l.matches_official_best === true);
   if(disqualified)assert.equal(official,null);
   else assert.equal(qualifying.classification?.duration[0]??null,official);
-  assert.equal(matches.length, official === null ? 0 : 1, 'Q1 car '+driverNumber);
+  if (tiedLaps) {
+    // Only reviewed ties may use the first occurrence of the best time.
+    assert(official !== null && tiedLaps.length > 1);
+    assert.deepEqual(matches.map(lap => lap.lap_number), tiedLaps);
+    assert(matches.every((lap,i) => lap.timing.lap_duration === official &&
+      (!i || lap.lap_number > matches[i-1].lap_number)));
+  } else {
+    assert.equal(matches.length, official === null ? 0 : 1, 'Q1 car '+driverNumber);
+  }
   if (!matches.length) return {lap:null, reinstated:null};
   const lap = matches[0];
   assert.equal(lap.timing.lap_duration, official);
@@ -40,9 +48,15 @@ function selectQ1(qualifying, official, driverNumber, messages, disqualified=fal
   return {lap, reinstated:Number(decisions.length > 0)};
 }
 
+// A completed timed lap cannot have zero speed throughout (Miami 2025, car 63).
+function zeroedTelemetry(lap) {
+  return lap.telemetry.length > 0 && lap.telemetry.every(p =>
+    p.speed===0 && p.rpm===0 && p.n_gear===0 && p.throttle===0 && p.brake===0 && p.drs===0);
+}
+
 // Only the pre-race snapshot and the selected qualifying lap enter this function.
 function features(key, pre, lap) {
-  const speeds = lap?.telemetry.map(p => p.speed);
+  const speeds = lap && !zeroedTelemetry(lap) ? lap.telemetry.map(p => p.speed) : null;
   if (speeds) assert(speeds.length && speeds.every(s => Number.isFinite(s) && s >= 0));
   assert(Number.isInteger(pre.grid_position) && pre.grid_position > 0);
   if (lap) assert(Number.isInteger(pre.qualifying_position) && pre.qualifying_position > 0);
@@ -103,19 +117,22 @@ function build(events) {
       assert(!seen.has(id), 'Duplicate '+id);
       seen.add(id);
       const disqualified=e.qualifying_disqualifications?.includes(driver_number);
-      const {lap,reinstated} = selectQ1(sessions.qualifying,pre.qualifying_seconds.Q1,driver_number,control,disqualified);
+      const {lap,reinstated} = selectQ1(sessions.qualifying,pre.qualifying_seconds.Q1,driver_number,
+        control,disqualified,e.q1_ties?.[driver_number]);
       if (!lap) missing.push(code);
       const card = features(key,pre,lap);
       cards.push(card);
+      const profile = lap && card.q1_max_speed_kmh !== null
+        ? {window:lap.window,telemetry:lap.telemetry,location:lap.location} : null;
       samples.push({...key, q1_missing:card.q1_missing,
-        profile:lap ? {window:lap.window,telemetry:lap.telemetry,location:lap.location} : null});
+        profile});
       index.push({year,...key,driver_number,code,team,grid_position:pre.grid_position,
         qualifying_position:pre.qualifying_position,q1_missing:card.q1_missing,q1_s:card.q1_s,
-        q1_lap:lap?.lap_number,compound:lap?.compound,telemetry_count:lap?.telemetry.length,
-        location_count:lap?.location.length,max_gap_s:lap?.summary.max_gap_s,
+        q1_lap:lap?.lap_number,compound:lap?.compound,telemetry_count:profile?.telemetry.length,
+        location_count:profile?.location.length,max_gap_s:profile ? lap.summary.max_gap_s : null,
         window_delta_ms:lap ? Math.round((lap.window.duration_s-card.q1_s)*1000) : null,
-        controls_over_100:lap?.telemetry.filter(p => p.throttle>100 || p.brake>100).length,
-        reinstated,flags:lap?.flags.join('|'),file});
+        controls_over_100:profile?.telemetry.filter(p => p.throttle>100 || p.brake>100).length,
+        reinstated,flags:lap && !profile ? [...lap.flags,'zeroed_telemetry'].join('|') : lap?.flags.join('|'),file});
       const answer = target(key,result,sessions.race.classification);
       answers.push(answer);
       if (answer.target) {

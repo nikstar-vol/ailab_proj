@@ -2,13 +2,15 @@
 /data/**
 !/data/**/
 !/data/**/.gitkeep
-/archive/**
-!/archive/**/
-!/archive/**/*.cjs
-/preprocessing/input/**
-!/preprocessing/input/.gitkeep
-/preprocessing/output/**
-!/preprocessing/output/.gitkeep
+!/data/README.md
+!/data/config/*.json
+!/data/pipeline/**/*.cjs
+!/data/tests/**/*.cjs
+!/data/archive/**/*.cjs
+/ai/preprocessing/input/**
+!/ai/preprocessing/input/.gitkeep
+/ai/preprocessing/output/**
+!/ai/preprocessing/output/.gitkeep
 
 # Data exports and model artifacts outside the standard directories
 *.csv
