@@ -15,7 +15,6 @@
 - Keep changes focused. Remove only unused code you introduced. Ask before changing the project structure or moving, renaming or deleting files outside the agreed scope.
 - **Edit, rename or delete `AGENTS.md` only with explicit permission for that specific change.**
 - State assumptions, uncertainties and tradeoffs. Ask the user to choose when interpretations lead to different outcomes.
-- Before feature work, load and follow `feature-implementation-workflow`. If the skill is unavailable, inspect the code, propose a plan with success criteria, get approval, implement and verify.
 - Teach with a small example and the key calculation before applying it to a dataset.
 - Write code, docs, CLI output and commits in English. Preserve names and source data. Update [session notes](docs/session.md) when the research stage changes.
 
