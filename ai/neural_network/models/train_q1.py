@@ -125,7 +125,8 @@ class Q1Trainer:
             _, val_loss = self.evaluate(validation)
             history.append((train_loss, val_loss))
             if verbose:
-                print(f"Epoch {epoch:3d}  train {train_loss:.4f}  validation {val_loss:.4f}")
+                print(f"Epoch {epoch:3d}/{self.config.max_epochs}  Train Loss {train_loss:.4f}  "
+                      f"Validation Loss {val_loss:.4f}", flush=True)
 
             if val_loss < best_loss:
                 best_loss = val_loss

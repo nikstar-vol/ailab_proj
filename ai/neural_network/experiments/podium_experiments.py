@@ -1,11 +1,17 @@
 """Run 001–004 by default or select a numbered study with a command-line option."""
 
 import argparse
+import json
+import shutil
 import sys
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import torch
+from sklearn.decomposition import PCA
+from sklearn.metrics.pairwise import euclidean_distances
+from sklearn.random_projection import GaussianRandomProjection
 
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
@@ -25,6 +31,15 @@ BLOCKS = {
 }
 SEEDS = range(42, 47)
 RESOLUTIONS = {"017": 10, "018": 25, "019": 50, "020": 100}
+MATCHED_RESOLUTIONS = {"022": 10, "023": 25, "024": 50, "025": 100}
+# With 16 units in layer two, (inputs + 17) * width + 50 targets 12,115 parameters.
+MATCHED_WIDTHS = {"021": 345, "022": 127, "023": 65, "024": 36, "025": 19}
+PCA_TARGETS = {"026": .80, "027": .90, "028": .95}
+RANDOM_CONTROLS = {"029": "026", "030": "028"}
+CAPACITY = {"020": (32, 16), "031": (8,), "032": (128, 64), "033": (32, 16)}
+# Test 036 uses the same 618 inputs as 020. Including biases:
+# 619 * 256 + 257 * 160 + 161 * 2 = 199,906 trainable parameters.
+LARGE_HIDDEN = (256, 160)
 PAIR_MODELS = {
     "011": ["grid_gap"],
     "012": ["grid_gap", "q1_edge"],
@@ -48,16 +63,42 @@ def podium_picks(scores, labels):
                    podium=" ".join(actual[actual == 1].index.get_level_values("driver_id")))
 
 
-def run_model(splits, seed):
-    config = Hyperparameters(hidden_sizes=(32, 16), seed=seed, max_epochs=100, patience=100)
+def print_loss_chart(history):
+    """Plot every epoch on one loss scale, allowing multiple epochs per column."""
+    width = min(len(history), max(1, shutil.get_terminal_size().columns - 12))
+    height = 10
+    columns = np.linspace(0, width - 1, len(history)).round().astype(int)
+    peak = history[["Train", "Validation"]].to_numpy().max() or 1.0
+    chart = np.zeros((height + 1, width), dtype=int)
+    for key, mark in (("Train", 1), ("Validation", 2)):
+        levels = (history[key].to_numpy() / peak * height).round().astype(int)
+        np.bitwise_or.at(chart, (levels, columns), mark)
+
+    print("Loss by epoch   T = train   V = validation   * = both")
+    for level in range(height, -1, -1):
+        line = "".join(" TV*"[mark] for mark in chart[level])
+        print(f"{peak * level / height:8.4f} |{line}")
+    print(" " * 10 + "-" * width)
+    best = history.Validation.to_numpy().argmin()
+    print(" " * (10 + columns[best]) + "^")
+    print(f"Epochs 1–{len(history)}   ^ minimum validation loss at epoch {best + 1}", flush=True)
+
+
+def run_model(splits, seed, *, hidden_sizes=(32, 16), activations=None, verbose=False):
+    config = Hyperparameters(hidden_sizes=hidden_sizes, seed=seed, max_epochs=100, patience=100)
     torch.manual_seed(seed)
     train = to_tensors(*splits["train"])
     validation = to_tensors(*splits["validation"])
     model = build_model(train[0].shape[1], config, num_classes=2)
     trainer = Q1Trainer(model, weighted_loss(train[1], num_classes=2), config)
     # Record the full curve. fit restores the lowest validation loss before scoring.
-    history = trainer.fit(train, validation, verbose=False)
-    history.attrs["parameters"] = sum(p.numel() for p in model.parameters() if p.requires_grad)
+    parameters = sum(p.numel() for p in model.parameters() if p.requires_grad)
+    if verbose:
+        print(f"\nSeed {seed} · {parameters:,} trainable parameters", flush=True)
+    history = trainer.fit(train, validation, verbose=verbose)
+    if verbose:
+        print_loss_chart(history)
+    history.attrs["parameters"] = parameters
     history.index.name = "epoch"
     best_epoch = history.Validation.idxmin()
     predictions = []
@@ -66,14 +107,24 @@ def run_model(splits, seed):
         scores = pd.Series(logits.softmax(dim=1)[:, 1].numpy(), index=y.index)
         for row in podium_picks(scores, y):
             predictions.append(dict(row, split=split, loss=loss, best_epoch=best_epoch))
+    if activations is not None:
+        model.eval()
+        with torch.no_grad():
+            X = pd.concat([splits[s][0] for s in ("train", "test")])
+            values = torch.tensor(X.to_numpy(), dtype=torch.float32)
+            for layer in model.network:
+                values = layer(values)
+                if isinstance(layer, torch.nn.ReLU):
+                    activations.append(pd.DataFrame(values.numpy(), index=X.index))
     return history.reset_index(), predictions
 
 
-def resolution_comparison():
+def resolution_comparison(*, matched=False):
     """Sample each grid directly from the original lap. Reuse 100 points for controls."""
     predictions, curves = [], []
     context = set(ENGINEERED + CONTEXT + FLAGS)
-    for name, points in RESOLUTIONS.items():
+    resolutions = MATCHED_RESOLUTIONS if matched else RESOLUTIONS
+    for name, points in resolutions.items():
         numeric, flags, labels = podium_tables(points=points)
         for count in (10, 14, 18):
             groups = split_races(labels.index, ROOT / "data/config/events.json", count)
@@ -85,16 +136,18 @@ def resolution_comparison():
                 raise ValueError("Expected 18 context inputs and six channels per point.")
             variants = {name: raw}
             if points == 100:
-                variants["016"] = columns[columns.isin(context)]
-                variants["003"] = columns
+                variants["021" if matched else "016"] = columns[columns.isin(context)]
+                if not matched:
+                    variants["003"] = columns
                 for split, (X, y) in splits.items():
                     for row in podium_picks(-X.grid_position, y):
                         predictions.append(dict(row, model="Grid", window=count, split=split))
             for model, inputs in variants.items():
-                print(f"{model} · {len(inputs)} inputs · {count} training races", flush=True)
+                width = MATCHED_WIDTHS[model] if matched else 32
+                print(f"{model} · {len(inputs)} inputs · {width}/16 hidden · {count} training races", flush=True)
                 data = {key: (X[inputs], y) for key, (X, y) in splits.items()}
                 for seed in SEEDS:
-                    history, rows = run_model(data, seed)
+                    history, rows = run_model(data, seed, hidden_sizes=(width, 16))
                     meta = dict(model=model, window=count, seed=seed, inputs=len(inputs),
                                 parameters=history.attrs["parameters"])
                     curves.append(history.assign(**meta, selected=history.epoch.eq(rows[0]["best_epoch"])))
@@ -118,7 +171,152 @@ def resolution_summary(scores, history):
     summary["parameters"] = selected.parameters.first()
     summary["selected_gap"] = selected.gap.mean()
     summary["gap_100"] = history.loc[history.epoch.eq(100)].groupby("model").gap.mean()
+    if "036" in summary.index:
+        return summary.loc[["Grid", "036"]]
+    if "031" in summary.index:
+        return summary.loc[["Grid", *CAPACITY]]
+    if "026" in summary.index:
+        # The retained width varies with the training window.
+        sizes = history.groupby(["model", "window"]).inputs.first().unstack() - 18
+        summary = summary.drop(columns=["inputs", "parameters"]).join(sizes.add_prefix("k_"))
+        return summary.loc[["Grid", "020", *PCA_TARGETS, *RANDOM_CONTROLS]]
+    if "021" in summary.index:
+        return summary.loc[["Grid", *MATCHED_WIDTHS]]
     return summary.loc[["Grid", "016", *RESOLUTIONS, "003"]]
+
+
+def profile_windows():
+    """Keep the exact input order of 020 and prepare each window independently."""
+    numeric, flags, labels = podium_tables(points=100)
+    for count in (10, 14, 18):
+        groups = split_races(labels.index, ROOT / "data/config/events.json", count)
+        keep = groups.ne("test") if count < 18 else groups.notna()
+        splits, _ = prepare_splits(numeric.loc[keep], flags.loc[keep], labels.loc[keep], groups.loc[keep])
+        columns = splits["train"][0].columns
+        raw = columns[~columns.str.startswith("relative_speed_")]
+        context = raw[raw.isin(ENGINEERED + CONTEXT + FLAGS)].tolist()
+        if len(raw) != 618 or len(context) != 18:
+            raise ValueError("Expected 18 context features and 600 profile readings.")
+        yield count, splits, raw, context
+
+
+def projection_variants(full, context):
+    """Use prefixes of one training PCA and match random widths in each window."""
+    yield "020", full, None
+    compressed, pca = compress_profiles(full, context)
+    variance = pca.explained_variance_ratio_.cumsum()
+    if not np.isfinite(variance).all() or variance[-1] < .95:
+        raise ValueError("Expected finite profile variance and at least 95% coverage.")
+    widths = {}
+    for name, target in PCA_TARGETS.items():
+        width = int(variance.searchsorted(target)) + 1
+        widths[name] = width
+        data = {s: (X.iloc[:, :len(context) + width], y) for s, (X, y) in compressed.items()}
+        yield name, data, variance[width - 1]
+    for name, reference in RANDOM_CONTROLS.items():
+        projection = GaussianRandomProjection(n_components=widths[reference], random_state=42)
+        projection.fit(full["train"][0].drop(columns=context))
+        data = {}
+        for split, (X, y) in full.items():
+            values = projection.transform(X.drop(columns=context))
+            profile = pd.DataFrame(values, index=X.index).add_prefix("rp_")
+            data[split] = pd.concat([X[context], profile], axis=1), y
+        yield name, data, None
+
+
+def capacity_variants(splits, raw, architectures=CAPACITY):
+    relative = ["relative_" + col if col.startswith("speed_") else col for col in raw]
+    if sum(col.startswith("relative_speed_") for col in relative) != 100:
+        raise ValueError("Expected 100 speed readings to replace.")
+    for name in architectures:
+        columns = relative if name == "033" else raw
+        yield name, {s: (X[columns], y) for s, (X, y) in splits.items()}, None
+
+
+def profile_metadata(data):
+    """Labels and identities for descriptive analysis only, after feature selection."""
+    events = json.loads((ROOT / "data/config/events.json").read_text(encoding="utf-8"))
+    years = {e["meeting_key"]: e["year"] for e in events}
+    circuits = {e["meeting_key"]: Path(e["path"]).name for e in events}
+    parts = []
+    for split in ("train", "test"):
+        X, y = data[split]
+        valid = X.index[X.profile_missing.eq(0)]
+        keys = valid.get_level_values("meeting_key")
+        parts.append(pd.DataFrame(dict(year=keys.map(years), circuit=keys.map(circuits),
+                                       driver=valid.get_level_values("driver_id"), split=split,
+                                       podium=y.loc[valid]), index=valid))
+    return pd.concat(parts)
+
+
+def distance_groups(meta):
+    """Compare each 2025 starter to three disjoint groups of 2024 training starters."""
+    ref = meta.loc[meta.year.eq(2024) & meta.split.eq("train")]
+    anchors = meta.loc[meta.year.eq(2025) & meta.split.eq("test")]
+    circuit = anchors.circuit.to_numpy()[:, None] == ref.circuit.to_numpy()
+    driver = anchors.driver.to_numpy()[:, None] == ref.driver.to_numpy()
+    masks = {"circuit": circuit & ~driver, "driver": driver & ~circuit, "neither": ~driver & ~circuit}
+    keep = np.logical_and.reduce([mask.any(axis=1) for mask in masks.values()])
+    if not keep.any():
+        raise ValueError("No complete cross-season comparisons.")
+    return anchors.loc[keep], ref, {key: mask[keep] for key, mask in masks.items()}
+
+
+def distance_means(values, groups):
+    anchors, ref, masks = groups
+    distances = euclidean_distances(values.loc[anchors.index], values.loc[ref.index])
+    # Equal weight for each anchor, regardless of the number of eligible references.
+    means = {key: distances.mean(axis=1, where=mask).mean() for key, mask in masks.items()}
+    if not np.isfinite(list(means.values())).all() or means["neither"] <= 0:
+        raise ValueError("Invalid distance baseline.")
+    return dict(anchors=len(anchors), circuits=anchors.circuit.nunique(), references=len(ref),
+                circuit_ratio=means["circuit"] / means["neither"],
+                driver_ratio=means["driver"] / means["neither"])
+
+
+def profile_plane(values, meta):
+    """Use identical coordinates for both colorings. Exclude imputed laps."""
+    pca = PCA(n_components=2, svd_solver="full").fit(values.loc[meta.index[meta.split.eq("train")]])
+    plane = meta.copy()
+    plane[["pc1", "pc2"]] = pca.transform(values.loc[meta.index])
+    plane.attrs["variance"] = float(pca.explained_variance_ratio_.sum())
+    return plane
+
+
+def profile_comparison(*, project, architectures=CAPACITY):
+    predictions, curves, distances, planes = [], [], [], {}
+    for count, splits, raw, context in profile_windows():
+        full = {s: (X[raw], y) for s, (X, y) in splits.items()}
+        for split, (X, y) in full.items():
+            for row in podium_picks(-X.grid_position, y):
+                predictions.append(dict(row, model="Grid", window=count, split=split))
+        variants = projection_variants(full, context) if project else capacity_variants(splits, raw, architectures)
+        for name, data, retained in variants:
+            inputs = data["train"][0].shape[1]
+            print(f"{name} · {inputs} inputs · {count} training races", flush=True)
+            inspect = not project and count == 18 and name in ("020", "033")
+            if inspect:
+                info = profile_metadata(data)
+                groups = distance_groups(info)
+                profiles = pd.concat([data[s][0].drop(columns=context) for s in ("train", "test")])
+                planes[name] = profile_plane(profiles, info)
+                distances.append(dict(model=name, layer="034_input", **distance_means(profiles, groups)))
+            for seed in SEEDS:
+                layers = [] if inspect else None
+                history, rows = run_model(data, seed, hidden_sizes=architectures.get(name, (32, 16)),
+                                          activations=layers, verbose=name == "036")
+                if inspect:
+                    for i, values in enumerate(layers, start=1):
+                        distances.append(dict(model=name, layer=f"035_relu{i}", seed=seed,
+                                              **distance_means(values, groups)))
+                meta = dict(model=name, window=count, seed=seed, inputs=inputs,
+                            parameters=history.attrs["parameters"])
+                curves.append(history.assign(**meta, retained=np.nan if retained is None else retained,
+                                             selected=history.epoch.eq(rows[0]["best_epoch"])))
+                predictions.extend(dict(row, **meta) for row in rows)
+    history = pd.concat(curves, ignore_index=True)
+    history["gap"] = history.Validation - history.Train
+    return pd.DataFrame(predictions), history, pd.DataFrame(distances), planes
 
 
 def compact_window(tables, count, variants, *, include_test=False):
@@ -256,8 +454,75 @@ def main():
     mode.add_argument("--compact", action="store_true", help="Test small feature groups against the grid.")
     mode.add_argument("--teammates", action="store_true", help="Predict which teammate finishes ahead.")
     mode.add_argument("--resolution", action="store_true", help="Compare Q1 lap resolutions in tests 016–020.")
+    mode.add_argument("--matched", action="store_true", help="Compare Q1 resolutions at similar parameter counts in tests 021–025.")
+    mode.add_argument("--projection", action="store_true", help="Compare PCA and random projections in tests 026–030.")
+    mode.add_argument("--representation", action="store_true", help="Study capacity and representations in tests 031–035.")
+    mode.add_argument("--large", action="store_true",
+                      help="Run test 036 (618 inputs, 256/160 hidden units) with live losses and terminal charts.")
     args = parser.parse_args()
     torch.set_num_threads(1)
+    if args.large:
+        scores, history, _, _ = profile_comparison(project=False, architectures={"036": LARGE_HIDDEN})
+        record_experiment(
+            "Test 036 · Large Q1 MLP",
+            f"Same 618 inputs as 020. Hidden layers {LARGE_HIDDEN}, dropout 0.30, Adam 0.001, "
+            "batch 32, seeds 42–46. Training-only imputation and scaling, no PCA. Four races after "
+            "10/14/18 select minimum weighted validation loss over 100 epochs and measure hits out "
+            "of three. SD across five 12-race means. Gap = validation minus training loss. "
+            "Actual starters. Last 28 races retrospective after 18/4.",
+            resolution_summary(scores, history),
+        )
+        return
+    if args.representation:
+        scores, history, distances, _ = profile_comparison(project=False)
+        record_experiment(
+            "Tests 031–033 · Capacity and relative speed",
+            "Repeat 020 (32/16), 031 (8), 032 (128/64) on 18 context and 600 Q1 readings. "
+            "033 replaces 100 speeds by percent deviations from field means (32/16). "
+            "Training-only imputation and scaling, dropout 0.30, Adam 0.001, batch 32, seeds 42–46. "
+            "Four races after 10/14/18 select minimum weighted validation loss over 100 epochs "
+            "and measure hits out of three. SD across five 12-race means. Gap = validation minus "
+            "training loss. Actual starters. Last 28 races retrospective after 18/4.",
+            resolution_summary(scores, history),
+        )
+        record_experiment(
+            "Tests 034–035 · Circuit and driver distances",
+            "034 uses 600 standardized readings. 035 uses each selected ReLU of 020 and 033 "
+            "including context, averaged over seeds 42–46. Compare usable 2025 retrospective laps "
+            "with 2024 training laps. Mean Euclidean distance for same circuit only or same driver "
+            "only divided by the mean for neither. Equal weight per anchor with all groups present. "
+            "Descriptive only. Team, weather and circuit conditions can affect these ratios.",
+            distances.groupby(["model", "layer"]).mean().drop(columns="seed"),
+        )
+        return
+    if args.projection:
+        scores, history, _, _ = profile_comparison(project=True)
+        record_experiment(
+            "Tests 026–030 · Compress the 100-point Q1 profile",
+            "Repeat 020 with 18 context inputs and 600 profile values. Fit imputation, scaling and PCA "
+            "on training races only. Keep context outside projections. 026/027/028 retain 80/90/95% "
+            "variance. 029/030 use Gaussian projections matching 026/028 widths (k by window), "
+            "one matrix per width, seed 42. No post-scaling. MLP 32/16, dropout 0.30, Adam 0.001, "
+            "batch 32, seeds 42–46. Four races after 10/14/18 select minimum weighted validation loss "
+            "over 100 epochs and measure hits out of three. SD across five 12-race means. "
+            "Gap = validation minus training loss. Actual starters. Last 28 retrospective after 18/4.",
+            resolution_summary(scores, history),
+        )
+        return
+    if args.matched:
+        scores, history = resolution_comparison(matched=True)
+        record_experiment(
+            "Tests 021–025 · Q1 resolution at similar parameter counts",
+            "021 uses 18 context inputs. 022–025 add six channels at 10/25/50/100 points. "
+            "First hidden widths 345/127/65/36/19, second width 16. Width changes how much the "
+            "first layer compresses the inputs. Dropout 0.30, Adam 0.001, batch 32, seeds 42–46. "
+            "Train-only imputation and scaling, no PCA. The four races after 10/14/18 select the "
+            "minimum weighted validation loss over 100 epochs and also supply validation hits. "
+            "Hits out of three, seed SD over 12-race means. Loss gap = validation minus training, "
+            "averaged over windows and seeds. Actual starters. Last 28 races retrospective after 18/4.",
+            resolution_summary(scores, history),
+        )
+        return
     if args.resolution:
         scores, history = resolution_comparison()
         record_experiment(

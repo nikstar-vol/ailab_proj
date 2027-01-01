@@ -277,6 +277,6 @@ In the full JSON, `drivers[0].sessions.qualifying.laps[1]` points to Verstappenâ
 
 The `timing` object contains lap and sector times. The `compound` field identifies the tyre. The `telemetry` array contains speed, engine speed, throttle, brake, gear and DRS. The `location` array has independent timestamps. Align the streams by UTC time. The full file stores weather and race control messages under `shared_sessions`.
 
-## Next research steps
+## Phase 2 closeout
 
-The next proposed comparison holds trainable parameter counts approximately constant across lap resolutions. The current series changes the input dimension and the size of the first layer together. See the [open questions](ailab_research_plan.md#follow-up-questions-for-later-approval) for capacity, PCA and representation studies. The current 50 races contain 150 podium labels. Keep the number of distinct races visible alongside each metric.
+The [phase 2 logbook](conclusions-and-observations/phase-2-logbook.md) covers tests 016â€“036, including the matched parameter counts, PCA controls, hidden layers and the 199,906-parameter model. The [main findings](conclusions-and-observations/README.md) summarize why the grid still led across 12 validation races. How much additional training data would help remains open.

@@ -83,3 +83,74 @@ Grid     2.250   2.000   2.000       2.083      NaN     2.167     2.107     NaN 
 020      1.400   1.600   1.850       1.617    0.240     2.911     1.714 618.000   20370.000         0.247    1.755
 003      1.700   1.350   1.900       1.650    0.246     2.956     1.693 718.000   23570.000         0.271    1.653
 ```
+
+## Tests 021–025 · Q1 resolution at similar parameter counts
+
+021 uses 18 context inputs. 022–025 add six channels at 10/25/50/100 points. First hidden widths 345/127/65/36/19, second width 16. Width changes how much the first layer compresses the inputs. Dropout 0.30, Adam 0.001, batch 32, seeds 42–46. Train-only imputation and scaling, no PCA. The four races after 10/14/18 select the minimum weighted validation loss over 100 epochs and also supply validation hits. Hits out of three, seed SD over 12-race means. Loss gap = validation minus training, averaged over windows and seeds. Actual starters. Last 28 races retrospective after 18/4.
+
+```text
+window  val_10  val_14  val_18  validation  seed_sd  train_18  retro_28  inputs  parameters  selected_gap  gap_100
+model
+Grid     2.250   2.000   2.000       2.083      NaN     2.167     2.107     NaN         NaN           NaN      NaN
+021      1.500   2.100   2.100       1.900    0.091     2.367     2.071  18.000   12125.000         0.050    1.860
+022      1.450   1.850   2.050       1.783    0.126     2.344     1.864  78.000   12115.000         0.120    1.762
+023      1.600   1.800   2.100       1.833    0.132     2.578     1.921 168.000   12075.000         0.171    3.995
+024      1.300   1.800   1.850       1.650    0.091     2.711     1.779 318.000   12110.000         0.222    3.710
+025      1.400   1.550   1.850       1.600    0.109     2.922     1.686 618.000   12115.000         0.255    1.968
+```
+
+## Tests 026–030 · Compress the 100-point Q1 profile
+
+Repeat 020 with 18 context inputs and 600 profile values. Fit imputation, scaling and PCA on training races only. Keep context outside projections. 026/027/028 retain 80/90/95% variance. 029/030 use Gaussian projections matching 026/028 widths (k by window), one matrix per width, seed 42. No post-scaling. MLP 32/16, dropout 0.30, Adam 0.001, batch 32, seeds 42–46. Four races after 10/14/18 select minimum weighted validation loss over 100 epochs and measure hits out of three. SD across five 12-race means. Gap = validation minus training loss. Actual starters. Last 28 retrospective after 18/4.
+
+```text
+window  val_10  val_14  val_18  validation  seed_sd  train_18  retro_28  selected_gap  gap_100    k_10    k_14    k_18
+model
+Grid     2.250   2.000   2.000       2.083      NaN     2.167     2.107           NaN      NaN     NaN     NaN     NaN
+020      1.400   1.600   1.850       1.617    0.240     2.911     1.714         0.247    1.755 600.000 600.000 600.000
+026      1.550   2.200   2.100       1.950    0.126     2.356     2.043         0.091    0.167   8.000  11.000  13.000
+027      1.450   1.950   2.150       1.850    0.137     2.667     1.914         0.162    0.921  25.000  27.000  26.000
+028      1.100   1.700   2.100       1.633    0.173     2.689     1.736         0.226    2.173  54.000  62.000  65.000
+029      1.250   1.550   2.100       1.633    0.201     2.378     1.843         0.234    3.046   8.000  11.000  13.000
+030      1.000   1.800   2.100       1.633    0.075     2.478     1.807         0.170    5.367  54.000  62.000  65.000
+```
+
+## Tests 031–033 · Capacity and relative speed
+
+Repeat 020 (32/16), 031 (8), 032 (128/64) on 18 context and 600 Q1 readings. 033 replaces 100 speeds by percent deviations from field means (32/16). Training-only imputation and scaling, dropout 0.30, Adam 0.001, batch 32, seeds 42–46. Four races after 10/14/18 select minimum weighted validation loss over 100 epochs and measure hits out of three. SD across five 12-race means. Gap = validation minus training loss. Actual starters. Last 28 races retrospective after 18/4.
+
+```text
+window  val_10  val_14  val_18  validation  seed_sd  train_18  retro_28  inputs  parameters  selected_gap  gap_100
+model
+Grid     2.250   2.000   2.000       2.083      NaN     2.167     2.107     NaN         NaN           NaN      NaN
+020      1.400   1.600   1.850       1.617    0.240     2.911     1.714 618.000   20370.000         0.247    1.755
+031      1.150   1.750   1.800       1.567    0.149     2.878     1.643 618.000    4970.000         0.282    1.090
+032      1.250   1.650   1.850       1.583    0.102     2.911     1.757 618.000   87618.000         0.217    1.466
+033      1.650   1.550   1.900       1.700    0.126     2.922     1.636 618.000   20370.000         0.313    1.960
+```
+
+## Tests 034–035 · Circuit and driver distances
+
+034 uses 600 standardized readings. 035 uses each selected ReLU of 020 and 033 including context, averaged over seeds 42–46. Compare usable 2025 retrospective laps with 2024 training laps. Mean Euclidean distance for same circuit only or same driver only divided by the mean for neither. Equal weight per anchor with all groups present. Descriptive only. Team, weather and circuit conditions can affect these ratios.
+
+```text
+                 anchors  circuits  references  circuit_ratio  driver_ratio
+model layer
+020   034_input  240.000    16.000     312.000          0.408         0.991
+      035_relu1  240.000    16.000     312.000          0.513         0.929
+      035_relu2  240.000    16.000     312.000          0.804         0.776
+033   034_input  240.000    16.000     312.000          0.550         0.987
+      035_relu1  240.000    16.000     312.000          0.580         0.934
+      035_relu2  240.000    16.000     312.000          0.806         0.799
+```
+
+## Test 036 · Large Q1 MLP
+
+Same 618 inputs as 020. Hidden layers (256, 160), dropout 0.30, Adam 0.001, batch 32, seeds 42–46. Training-only imputation and scaling, no PCA. Four races after 10/14/18 select minimum weighted validation loss over 100 epochs and measure hits out of three. SD across five 12-race means. Gap = validation minus training loss. Actual starters. Last 28 races retrospective after 18/4.
+
+```text
+window  val_10  val_14  val_18  validation  seed_sd  train_18  retro_28  inputs  parameters  selected_gap  gap_100
+model
+Grid     2.250   2.000   2.000       2.083      NaN     2.167     2.107     NaN         NaN           NaN      NaN
+036      1.450   1.500   1.750       1.567    0.109     2.944     1.757 618.000  199906.000         0.181    1.798
+```

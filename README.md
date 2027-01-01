@@ -1,6 +1,8 @@
 # MLP overfitting on Formula 1 qualifying telemetry
 
-Phase 2 studies how a multilayer perceptron (MLP) behaves when its input has hundreds of features and training covers only 10–18 races. Predicting three podium finishers from pre-race information gives us a way to measure what the network learns. See the [research plan](docs/ailab_research_plan.md) for the hypotheses and controls.
+**Phase 2 is complete.** Across 12 validation races, the starting grid averaged 2.083 correct podium picks out of three. The best multilayer perceptron (MLP) averaged 1.950 after PCA retained 80% of the training profile variance. Training covered only 10–18 races.
+
+[Main findings](docs/conclusions-and-observations/README.md) · [Logbook for tests 016–036](docs/conclusions-and-observations/phase-2-logbook.md) · [Research plan](docs/ailab_research_plan.md)
 
 ## Lap resolution
 
@@ -15,7 +17,7 @@ The [comparison notebook](ai/neural_network/experiments/tests_016_020.ipynb) plo
 | 019 · 50 points | 318 | 1.600 | 0.137 | 1.829 |
 | 020 · 100 points | 618 | 1.617 | 0.240 | 1.714 |
 
-The 10- and 25-point profiles each gained 0.20 validation hits per race over the 100-point profile. Neither beat context alone on average. Increasing the number of points also increased the number of trainable parameters. A comparison at similar parameter counts remains open. The same validation races selected epochs, and the last 28 races were examined before this study.
+The 10- and 25-point profiles each gained 0.20 validation hits per race over the 100-point profile. Neither beat context alone on average. The advantage over 100 points persisted at [similar parameter counts](ai/neural_network/experiments/tests_021_025.ipynb). The same validation races selected epochs, and the last 28 races were examined before this study.
 
 ## Local inputs
 
@@ -46,6 +48,10 @@ python ai/neural_network/models/train_q1.py
 | Experiment | Command |
 |---|---|
 | Lap resolution · 016–020 and repeat 003 | `python ai/neural_network/experiments/podium_experiments.py --resolution` |
+| Similar parameter counts · 021–025 | `python ai/neural_network/experiments/podium_experiments.py --matched` |
+| PCA and random projections · 026–030 | `python ai/neural_network/experiments/podium_experiments.py --projection` |
+| Capacity and representations · 031–035 | `python ai/neural_network/experiments/podium_experiments.py --representation` |
+| Large MLP with terminal loss charts · 036 | `python ai/neural_network/experiments/podium_experiments.py --large` |
 | Ordered podium with raw and PCA profiles | `python ai/neural_network/experiments/compare_q1.py` |
 | Regularization across three time windows | `python ai/neural_network/experiments/validate_q1.py` |
 | Binary classification with four feature sets | `python ai/neural_network/experiments/podium_experiments.py` |
