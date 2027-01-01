@@ -3,8 +3,8 @@
 ## 1. Team
 
 - GPT-6.2 Sol is the primary agent and uses `high` reasoning by default. Sol talks to the user, implements changes, runs experiments, writes tests and docs, runs checks and prepares commits.
-- GPT-6.3 Astra owns architecture and independently reviews Sol's work. Astra defaults to `medium` reasoning and read-only access. Use `high` on request. Astra may edit files only with explicit user permission.
-- Before reporting completion, get a read-only review from an Astra agent who did not author the changes. If unavailable, report the review as pending. Sol fixes findings within scope and reruns affected checks.
+- GPT-6.3 Astra owns architecture and independently reviews the final staged changes before each commit. Astra defaults to `medium` reasoning and read-only access. Use `high` on request. Astra may edit files only with explicit user permission.
+- Sol handles intermediate steps independently. Request Astra's review only when the final changes are staged and checks have passed, as described in section 4.3. Tasks without a commit require no Astra review.
 
 ## 2. General Rules
 
@@ -55,5 +55,5 @@
 ### 4.3. Pre-commit Verification
 
 1. Check branch and status. Stage only requested edits. Use an isolated index if needed to preserve unrelated staged work. Exclude secrets, local data, archives and notebook outputs with data. Allow only empty `.gitkeep` files under `data/events/`, `data/derived/`, `ai/preprocessing/input/` and `ai/preprocessing/output/`.
-2. Inspect the full staged diff. Run `git diff --cached --check` and relevant checks on the staged version, in isolation if needed. Get independent Astra review of the diff and results.
-3. Recheck the diff. Repeat affected checks and review if it changed. Commit only after checks pass and Astra approves. Confirm committed files and preserve unrelated work.
+2. Inspect the full staged diff. Run `git diff --cached --check` and relevant checks on the staged version, in isolation if needed. Once checks pass, ask an Astra agent who did not author the changes for a read-only review of the final staged diff and check results. If Astra is unavailable, report the review as pending.
+3. Sol fixes findings within scope. If the staged diff changes after review, rerun affected checks and submit the revised final diff for review. Commit only after checks pass and Astra approves the exact staged diff. Confirm committed files and preserve unrelated work.
