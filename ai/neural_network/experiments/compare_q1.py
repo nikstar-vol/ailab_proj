@@ -13,7 +13,7 @@ from sklearn.decomposition import PCA
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from ai.neural_network.ии.train_q1 import (
+from ai.neural_network.models.train_q1 import (
     Hyperparameters, Q1Trainer, build_model, record_experiment, to_tensors, weighted_loss,
 )
 from ai.preprocessing.q1_preprocessing import CONTEXT, FLAGS, prepare_data

@@ -10,11 +10,11 @@ import torch
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from ai.neural_network.ии.podium_features import (
+from ai.neural_network.models.podium_features import (
     ENGINEERED, POSITIONS, compact_inputs, podium_inputs, podium_tables, teammate_inputs,
 )
-from ai.neural_network.ии.train_q1 import Hyperparameters, Q1Trainer, build_model, record_experiment, to_tensors, weighted_loss
-from ai.neural_network.тесты.compare_q1 import compress_profiles
+from ai.neural_network.models.train_q1 import Hyperparameters, Q1Trainer, build_model, record_experiment, to_tensors, weighted_loss
+from ai.neural_network.experiments.compare_q1 import compress_profiles
 from ai.preprocessing.q1_preprocessing import CONTEXT, FLAGS, ROOT, prepare_splits, split_races
 
 BLOCKS = {

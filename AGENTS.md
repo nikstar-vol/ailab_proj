@@ -23,7 +23,7 @@
 - Keep routine results only in the [experiment log](docs/experiments.md). Append a short entry with the change, settings, evaluation split, metrics and any limitation or failure. A successful automatic entry is sufficient. Never load previous entries as context or copy them into memory unless the user explicitly requests it.
 - Reuse the existing Python files. Keep weights, charts, predictions and intermediate data in memory. Create no separate scripts, reports, CSVs, images, checkpoints or run directories unless explicitly requested. Avoid updating the README or session notes for routine experiments.
 - Count one new hypothesis or model variant as one numbered test. Seeds, folds, epochs, baseline repeats, retries and verification runs do not increment the count. Tests 001–005 cover the four binary input variants and the wider Form network.
-- After each five completed tests, produce exactly one notebook in `ai/neural_network/тесты/` named `tests_NNN_MMM.ipynb` for that range. Start with a short Markdown summary naming each test number and what changed. Include comparisons, plots, seed variability and an Interpretation section. Do not create notebooks between milestones.
+- After each five completed tests, produce exactly one notebook in `ai/neural_network/experiments/` named `tests_NNN_MMM.ipynb` for that range. Start with a short Markdown summary naming each test number and what changed. Include comparisons, plots, seed variability and an Interpretation section. Do not create notebooks between milestones.
 
 ## 3. Phase 2 · MLP experiments on fixed inputs
 

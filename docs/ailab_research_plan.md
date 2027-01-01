@@ -2,7 +2,7 @@
 
 **Phase 2 · Tests 016–020 completed**
 
-The central question is how a multilayer perceptron behaves with few training examples and many input features. We use Formula 1 to investigate why an MLP overfits and which changes reduce that behavior. The [first phase 2 notebook](../ai/neural_network/тесты/tests_016_020.ipynb) compares four levels of lap detail against context alone.
+The central question is how a multilayer perceptron behaves with few training examples and many input features. We use Formula 1 to investigate why an MLP overfits and which changes reduce that behavior. The [first phase 2 notebook](../ai/neural_network/experiments/tests_016_020.ipynb) compares four levels of lap detail against context alone.
 
 ## What is a point on a lap?
 
@@ -49,7 +49,7 @@ Test 003 also included 100 relative-speed values, giving 718 inputs. Repeat 003 
 
 1. **Use the same starters.** Keep all 991 starts across 50 races, including the 17 without usable profiles. Check unique starter keys, official podium labels and pre-race feature availability. Late withdrawals limit what we can infer about forecasts made when the grid was published.
 2. **Keep races in order.** Train on the first 10, 14 and 18 races in turn. Validate on the next four races each time. Fit imputation, scaling and any later PCA on training races only. Keep whole races together.
-3. **Hold training settings fixed.** Use the [binary MLP procedure](../ai/neural_network/тесты/podium_experiments.py) with seeds 42–46, dropout 0.30, weighted cross-entropy, Adam at 0.001 and batches of 32. Select the epoch with the lowest validation loss out of 100 for each run.
+3. **Hold training settings fixed.** Use the [binary MLP procedure](../ai/neural_network/experiments/podium_experiments.py) with seeds 42–46, dropout 0.30, weighted cross-entropy, Adam at 0.001 and batches of 32. Select the epoch with the lowest validation loss out of 100 for each run.
 4. **Compare on the same races.** Average hits across seeds for each race, then across the 12 validation races. Report each window separately, paired gains and losses against 016 and the grid, and how often the selected trio changes. Five seeds measure training variability on the same races.
 5. **Interpret the evidence.** A coarser profile supports the hypothesis if it improves validation hits over 020 across multiple windows. Check separately whether it beats 016 and the grid. If only training hits fall, report weaker training fit. If windows disagree, show the disagreement.
 6. **Keep the last 28 races retrospective.** Freeze choices before scoring them with the 18/4 split. The validation races guide both epoch and model selection, and the last 28 races have already been examined. Neither provides an independent final estimate.
@@ -74,7 +74,7 @@ The [results table](../README.md#lap-resolution) and notebook separate validatio
 
 ### Why inspect individual races?
 
-In [test 007](../ai/neural_network/тесты/tests_006_010.ipynb), the model used grid position and the Q1 gap to a teammate. All five runs added George Russell in Las Vegas 2025, the only race where the selected trio changed. He started fourth and finished second in the final classification after both McLarens were disqualified.
+In [test 007](../ai/neural_network/experiments/tests_006_010.ipynb), the model used grid position and the Q1 gap to a teammate. All five runs added George Russell in Las Vegas 2025, the only race where the selected trio changed. He started fourth and finished second in the final classification after both McLarens were disqualified.
 
 | Retrospective sample | Grid hits | Test 007 hits |
 |---|---:|---:|

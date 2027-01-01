@@ -4,7 +4,7 @@ Phase 2 studies how a multilayer perceptron (MLP) behaves when its input has hun
 
 ## Lap resolution
 
-The [comparison notebook](ai/neural_network/тесты/tests_016_020.ipynb) plots loss by epoch, the validation–training loss gap, podium hits and variation across five seeds. It uses the same 18 context features for all five models. Each additional point on the best official Q1 lap adds six values. The three highest scores earn one hit per correct driver, regardless of order.
+The [comparison notebook](ai/neural_network/experiments/tests_016_020.ipynb) plots loss by epoch, the validation–training loss gap, podium hits and variation across five seeds. It uses the same 18 context features for all five models. Each additional point on the best official Q1 lap adds six values. The three highest scores earn one hit per correct driver, regardless of order.
 
 | Model | Inputs | Validation hits · 12 races | Seed SD | Retrospective hits · 28 races |
 |---|---:|---:|---:|---:|
@@ -32,7 +32,7 @@ The local dataset covers **50 Grands Prix** and 28 drivers. Each row represents 
 | 2025 · Full season | 24 | 475 | 466 |
 | **Total** | **50** | **991** | **974** |
 
-All 50 events have Q1 results and final race classifications. For Baku 2025 the FIA records give lap finish timestamps only to whole seconds. Check the [coverage by event](docs/session.md#weekend-coverage) for timing limitations and incomplete sessions. [Notebook 02](ai/preprocessing/notebooks/02_q1_profiles.ipynb) resamples Q1 profiles at 100 points per lap in memory. [Notebook 03](ai/neural_network/ии/03_q1_mlp.ipynb) builds a PyTorch classifier with training disabled by default.
+All 50 events have Q1 results and final race classifications. For Baku 2025 the FIA records give lap finish timestamps only to whole seconds. Check the [coverage by event](docs/session.md#weekend-coverage) for timing limitations and incomplete sessions. [Notebook 02](ai/preprocessing/notebooks/02_q1_profiles.ipynb) resamples Q1 profiles at 100 points per lap in memory. [Notebook 03](ai/neural_network/models/03_q1_mlp.ipynb) builds a PyTorch classifier with training disabled by default.
 
 ## Neural network experiments
 
@@ -40,35 +40,35 @@ Run from the repository root with NumPy, pandas, scikit-learn, Matplotlib and Py
 
 ```sh
 python ai/preprocessing/q1_preprocessing.py
-python ai/neural_network/ии/train_q1.py
+python ai/neural_network/models/train_q1.py
 ```
 
 | Experiment | Command |
 |---|---|
-| Lap resolution · 016–020 and repeat 003 | `python ai/neural_network/тесты/podium_experiments.py --resolution` |
-| Ordered podium with raw and PCA profiles | `python ai/neural_network/тесты/compare_q1.py` |
-| Regularization across three time windows | `python ai/neural_network/тесты/validate_q1.py` |
-| Binary classification with four feature sets | `python ai/neural_network/тесты/podium_experiments.py` |
-| Compare 32/16 and 128/64/32 on 14 features | `python ai/neural_network/ии/podium_architecture.py` |
-| Compact podium features | `python ai/neural_network/тесты/podium_experiments.py --compact` |
-| Teammate winner | `python ai/neural_network/тесты/podium_experiments.py --teammates` |
+| Lap resolution · 016–020 and repeat 003 | `python ai/neural_network/experiments/podium_experiments.py --resolution` |
+| Ordered podium with raw and PCA profiles | `python ai/neural_network/experiments/compare_q1.py` |
+| Regularization across three time windows | `python ai/neural_network/experiments/validate_q1.py` |
+| Binary classification with four feature sets | `python ai/neural_network/experiments/podium_experiments.py` |
+| Compare 32/16 and 128/64/32 on 14 features | `python ai/neural_network/models/podium_architecture.py` |
+| Compact podium features | `python ai/neural_network/experiments/podium_experiments.py --compact` |
+| Teammate winner | `python ai/neural_network/experiments/podium_experiments.py --teammates` |
 
 Run the scripts from the repository root with the four derived tables and local race overviews available. Each training command appends settings, evaluation splits and aggregate metrics to the [experiment log](docs/experiments.md). Count each new model or hypothesis once. Seeds, time windows and repeat runs share its test number.
 
-Each group of five tests shares a notebook. [Tests 001–005](ai/neural_network/тесты/tests_001_005.ipynb) compare feature sets, PCA and network sizes using archived local CSVs. [Tests 006–010](ai/neural_network/тесты/tests_006_010.ipynb) compare compact podium features. [Tests 011–015](ai/neural_network/тесты/tests_011_015.ipynb) predict teammate results. From 006 onward the notebooks recompute their plots in memory without adding log entries.
+Each group of five tests shares a notebook. [Tests 001–005](ai/neural_network/experiments/tests_001_005.ipynb) compare feature sets, PCA and network sizes using archived local CSVs. [Tests 006–010](ai/neural_network/experiments/tests_006_010.ipynb) compare compact podium features. [Tests 011–015](ai/neural_network/experiments/tests_011_015.ipynb) predict teammate results. From 006 onward the notebooks recompute their plots in memory without adding log entries.
 
 ### Saved comparisons and weights
 
-![Correct picks relative to the starting grid for tests 001–015](ai/neural_network/тесты/tests_001_015.png)
+![Correct picks relative to the starting grid for tests 001–015](ai/neural_network/experiments/tests_001_015.png)
 
 The same 28 Grands Prix appear in both panels. The podium task counts three picks per race. The teammate task counts one pick per eligible pair. The PNGs open without the local dataset or a Python environment.
 
 | Experiment | Figures | PyTorch weights |
 |---|---|---|
-| Ordered podium | [Profile comparison and 100 epochs](ai/neural_network/тесты/comparison/q1_profiles.png) | [Full](ai/neural_network/тесты/weights/q1_full.pt), [PCA](ai/neural_network/тесты/weights/q1_pca.pt), [PCA at epochs 10 and 100](ai/neural_network/тесты/weights/q1_pca_100.pt), [Validation](ai/neural_network/тесты/weights/q1_validation.pt) |
-| 001–005 | [Hits](ai/neural_network/тесты/podium/tests_001_004_hits.png), [loss](ai/neural_network/тесты/podium/tests_001_004_loss.png), [PCA](ai/neural_network/тесты/podium/tests_001_004_pca.png), [Abu Dhabi picks](ai/neural_network/тесты/podium/tests_001_004_picks.png), [capacity](ai/neural_network/тесты/podium/tests_005_capacity.png), [original loss chart](ai/neural_network/тесты/architecture/2026-12-31_09-40-07/loss.png) | [25 selected models](ai/neural_network/тесты/weights/tests_001_005.pt) |
-| 006–010 | [Validation windows](ai/neural_network/тесты/podium/tests_006_010_windows.png), [test hits and changed calls](ai/neural_network/тесты/podium/tests_006_010_hits.png) | [90 models including grid controls](ai/neural_network/тесты/weights/tests_006_010.pt) |
-| 011–015 | [Changed calls and Brier score](ai/neural_network/тесты/tests_011_015_teammates.png) | [50 sigmoid fits](ai/neural_network/тесты/weights/tests_011_015.pt) |
+| Ordered podium | [Profile comparison and 100 epochs](ai/neural_network/experiments/comparison/q1_profiles.png) | [Full](ai/neural_network/experiments/weights/q1_full.pt), [PCA](ai/neural_network/experiments/weights/q1_pca.pt), [PCA at epochs 10 and 100](ai/neural_network/experiments/weights/q1_pca_100.pt), [Validation](ai/neural_network/experiments/weights/q1_validation.pt) |
+| 001–005 | [Hits](ai/neural_network/experiments/podium/tests_001_004_hits.png), [loss](ai/neural_network/experiments/podium/tests_001_004_loss.png), [PCA](ai/neural_network/experiments/podium/tests_001_004_pca.png), [Abu Dhabi picks](ai/neural_network/experiments/podium/tests_001_004_picks.png), [capacity](ai/neural_network/experiments/podium/tests_005_capacity.png), [original loss chart](ai/neural_network/experiments/architecture/2026-12-31_09-40-07/loss.png) | [25 selected models](ai/neural_network/experiments/weights/tests_001_005.pt) |
+| 006–010 | [Validation windows](ai/neural_network/experiments/podium/tests_006_010_windows.png), [test hits and changed calls](ai/neural_network/experiments/podium/tests_006_010_hits.png) | [90 models including grid controls](ai/neural_network/experiments/weights/tests_006_010.pt) |
+| 011–015 | [Changed calls and Brier score](ai/neural_network/experiments/tests_011_015_teammates.png) | [50 sigmoid fits](ai/neural_network/experiments/weights/tests_011_015.pt) |
 
 **Provenance.** `q1_full.pt`, `q1_pca.pt` and `q1_pca_100.pt` are original checkpoints. The validation and numbered bundles were regenerated with code from `4cc2a70`. The restored validation and 001–005 models matched the archived picks and selected epochs. Tests 006–015 reproduced the reported aggregate results. These reruns use the same races and do not provide independent evidence of generalization.
 
@@ -77,9 +77,9 @@ The same 28 Grands Prix appear in both panels. The podium task counts three pick
 ```python
 from pathlib import Path
 import torch
-from ai.neural_network.ии.train_q1 import Hyperparameters, build_model
+from ai.neural_network.models.train_q1 import Hyperparameters, build_model
 
-folder = Path("ai/neural_network/тесты/weights")
+folder = Path("ai/neural_network/experiments/weights")
 bundle = torch.load(folder / "tests_006_010.pt", map_location="cpu", weights_only=True)
 window = bundle["windows"][18]
 entry = window["models"]["007"]

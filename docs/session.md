@@ -6,13 +6,13 @@
 
 ## Phase 2 · Lap resolution
 
-The [research plan](ailab_research_plan.md) and [tests 016–020](../ai/neural_network/тесты/tests_016_020.ipynb) focus on overfitting with high-dimensional inputs. The local inputs are fixed. The archive coverage and source checks below document how the sample was assembled.
+The [research plan](ailab_research_plan.md) and [tests 016–020](../ai/neural_network/experiments/tests_016_020.ipynb) focus on overfitting with high-dimensional inputs. The local inputs are fixed. The archive coverage and source checks below document how the sample was assembled.
 
 Across 12 validation races, the 10- and 25-point profiles tied at 1.817 hits per race. Each beat the 100-point profile in all three windows. The 18-feature context control led the five networks at 1.883. The starting grid scored 2.083. The [results table](../README.md#lap-resolution) separates the 28 previously examined races from validation.
 
 ## Form model capacity
 
-The [architecture experiment](../ai/neural_network/ии/podium_architecture.py) increased the hidden layers from 32/16 to 128/64/32 on the same 14 Form features. Both networks used seeds 42–46, Adam at 0.001, batches of 32 and dropout of 0.30. Training continued for 100 epochs. Each run used the lowest validation loss to select the weights for scoring.
+The [architecture experiment](../ai/neural_network/models/podium_architecture.py) increased the hidden layers from 32/16 to 128/64/32 on the same 14 Form features. Both networks used seeds 42–46, Adam at 0.001, batches of 32 and dropout of 0.30. Training continued for 100 epochs. Each run used the lowest validation loss to select the weights for scoring.
 
 | Hidden layers | Parameters | Median selected epoch | Train hits | Validation hits | Test hits |
 |---|---:|---:|---:|---:|---:|
@@ -23,9 +23,9 @@ Across five runs on the same 28 test races the larger network gained three corre
 
 ## Binary podium experiments
 
-[Tests 001–005](../ai/neural_network/тесты/tests_001_005.ipynb) summarize the [binary experiments](../ai/neural_network/тесты/podium_experiments.py) and the wider Form network. The four MLPs predict podium membership. Each race contributes three picks ranked by positive class score. Equal scores follow grid order. A correct pick counts once, regardless of finish position. Class weighting makes the scores unsuitable as calibrated probabilities.
+[Tests 001–005](../ai/neural_network/experiments/tests_001_005.ipynb) summarize the [binary experiments](../ai/neural_network/experiments/podium_experiments.py) and the wider Form network. The four MLPs predict podium membership. Each race contributes three picks ranked by positive class score. Equal scores follow grid order. A correct pick counts once, regardless of finish position. Class weighting makes the scores unsuitable as calibrated probabilities.
 
-The [feature builder](../ai/neural_network/ии/podium_features.py) uses actual starters and official best Q1 laps. Q1 rank and the gap to the fastest lap use available starter times. The teammate gap is the driver's time minus the teammate's time in seconds. Missing teammates and missing profiles stay in the sample. The [penalty registry](../ai/neural_network/ии/grid_penalties.json) encodes the published grid drops from the Formula 1 starting-grid notes linked in the race tables below. Each meeting maps driver codes to the sum of explicit place penalties or `back` for a back-of-grid order. Empty entries mean no such penalty was listed. Pit-lane starts and qualifying disqualifications are separate rulings. For example, the [Abu Dhabi 2024 grid](https://www.formula1.com/en/results/2024/races/1252/abu-dhabi/starting-grid) records a ten-place penalty for Leclerc.
+The [feature builder](../ai/neural_network/models/podium_features.py) uses actual starters and official best Q1 laps. Q1 rank and the gap to the fastest lap use available starter times. The teammate gap is the driver's time minus the teammate's time in seconds. Missing teammates and missing profiles stay in the sample. The [penalty registry](../ai/neural_network/models/grid_penalties.json) encodes the published grid drops from the Formula 1 starting-grid notes linked in the race tables below. Each meeting maps driver codes to the sum of explicit place penalties or `back` for a back-of-grid order. Empty entries mean no such penalty was listed. Pit-lane starts and qualifying disqualifications are separate rulings. For example, the [Abu Dhabi 2024 grid](https://www.formula1.com/en/results/2024/races/1252/abu-dhabi/starting-grid) records a ten-place penalty for Leclerc.
 
 Form uses up to five earlier starts per driver in the archive. It includes mean classified finish, podium rate and retirement rate from the overview DNF field. Team form averages the last five available race means under the recorded team name. Missing finishes are skipped in means. A new driver has missing history until the next start. Histories advance after each race, including past test races, with no refitting. The archive has only two 2023 races. Late withdrawals can change field-relative inputs and the set of eligible drivers.
 
@@ -43,7 +43,7 @@ These are mean hits out of three on 18 training, four validation and 28 test rac
 
 ## Regularization and validation
 
-[The validation script](../ai/neural_network/тесты/validate_q1.py) uses the first 10, 14 and 18 races for training, each followed by four validation races. The three validation windows cover 12 distinct races. Each training window supplies its own imputation means, scales and PCA fit. The 95% variance threshold retained 54, 62 and 65 components. The last 28 races were reserved for the earlier comparison below.
+[The validation script](../ai/neural_network/experiments/validate_q1.py) uses the first 10, 14 and 18 races for training, each followed by four validation races. The three validation windows cover 12 distinct races. Each training window supplies its own imputation means, scales and PCA fit. The 95% variance threshold retained 54, 62 and 65 components. The last 28 races were reserved for the earlier comparison below.
 
 Each configuration ran with seeds 42–46, 30% dropout and early stopping on weighted validation loss. The two-position MLP uses grid and qualifying positions. The smaller PCA models use two hidden layers of 32 and 16 neurons. The decay runs use AdamW. The other MLPs use Adam.
 
@@ -60,7 +60,7 @@ The two-position MLP picked the same three drivers as the grid in all 60 predict
 
 ## Full profiles and PCA
 
-[The comparison script](../ai/neural_network/тесты/compare_q1.py) trained both MLPs on 18 races (358 starts) and selected the lowest weighted cross-entropy on four validation races (80 starts). The test covers 28 races (553 starts). PCA fitted on the training profiles retained 95.03% of their variance in 65 components. Both models used the same seven context and missingness features. Each used five seeds (42–46), the same hidden layers, dropout, optimizer and early stopping.
+[The comparison script](../ai/neural_network/experiments/compare_q1.py) trained both MLPs on 18 races (358 starts) and selected the lowest weighted cross-entropy on four validation races (80 starts). The test covers 28 races (553 starts). PCA fitted on the training profiles retained 95.03% of their variance in 65 components. Both models used the same seven context and missingness features. Each used five seeds (42–46), the same hidden layers, dropout, optimizer and early stopping.
 
 For each race, the script selects three distinct drivers in P1–P3 order. It maximizes the sum of the three position logits minus the corresponding outside-podium logits. The grid baseline takes the first three starters in grid order. The table averages the MLP scores across seeds on the same 28 races.
 
@@ -76,7 +76,7 @@ The evaluation uses actual starters. The event registry includes withdrawals and
 
 **Profile preprocessing.** [Notebook 02](../ai/preprocessing/notebooks/02_q1_profiles.ipynb) samples six car channels at 100 evenly spaced fractions of lap distance. This first experiment keeps 358 training, 80 validation and 553 test starts across 18, 4 and 28 races. Each row has 600 profile values and seven context and missingness features. Training rows supply the fill means and scales. Separate flags distinguish a missing Q1 time from missing telemetry. The notebook works on in-memory copies and leaves the exports and snapshots unchanged.
 
-**MLP architecture.** [Notebook 03](../ai/neural_network/ии/03_q1_mlp.ipynb) uses 607 inputs, two hidden layers with 128 and 64 neurons, ReLU, 30% dropout after each activation and four output logits. The default run checks a synthetic batch and leaves the initial weights unchanged. The optional training code uses Adam, class weights from the training split and early stopping on validation loss.
+**MLP architecture.** [Notebook 03](../ai/neural_network/models/03_q1_mlp.ipynb) uses 607 inputs, two hidden layers with 128 and 64 neurons, ReLU, 30% dropout after each activation and four output logits. The default run checks a synthetic batch and leaves the initial weights unchanged. The optional training code uses Adam, class weights from the training split and early stopping on validation loss.
 
 **Exploratory PCA.** The [Q1 notebook](../ai/preprocessing/notebooks/01_q1_exploration.ipynb) uses six lap summaries and fits scaling and PCA on 351 profiles from the first 18 races. The next four races supply 79 validation profiles. The remaining 28 races supply 544 held-out profiles. Expanding the archive left the training and validation races unchanged. The first two components explain 76.5% of training variance. These descriptive results use the actual starter roster. Check late withdrawals against the forecast cutoff before evaluating predictions.
 

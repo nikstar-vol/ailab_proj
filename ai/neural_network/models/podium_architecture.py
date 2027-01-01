@@ -10,9 +10,9 @@ import torch
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from ai.neural_network.ии.podium_features import ENGINEERED, podium_inputs
-from ai.neural_network.ии.train_q1 import Hyperparameters, Q1MLP, Q1Trainer, record_experiment, to_tensors, weighted_loss
-from ai.neural_network.тесты.podium_experiments import podium_picks
+from ai.neural_network.models.podium_features import ENGINEERED, podium_inputs
+from ai.neural_network.models.train_q1 import Hyperparameters, Q1MLP, Q1Trainer, record_experiment, to_tensors, weighted_loss
+from ai.neural_network.experiments.podium_experiments import podium_picks
 
 
 # Hyperparameters

@@ -4,8 +4,8 @@ Entries follow execution order. Each binary model ranks drivers within a race by
 
 ## 2026-12-31_09-30-48 · Binary Q1 podium
 
-Run `python ai/neural_network/тесты/podium_experiments.py` from the project root.
-Outputs in `ai/neural_network/тесты/podium/2026-12-31_09-30-48/` include curves, per-race picks and PCA variance.
+Run `python ai/neural_network/experiments/podium_experiments.py` from the project root.
+Outputs in `ai/neural_network/experiments/podium/2026-12-31_09-30-48/` include curves, per-race picks and PCA variance.
 Chronological split (races) train 18, validation 4, test 28. Seeds 42–46. MLP 32/16, dropout 0.30, Adam 0.001, batch 32, balanced cross-entropy.
 Lowest validation loss over 100 epochs. PCA retained 94 components (95.06%).
 Actual starters only. The prior study already examined these test races. Hits ignore order.
@@ -20,11 +20,11 @@ Actual starters only. The prior study already examined these test races. Hits ig
 
 ## 2026-12-31_09-40-07 · Form model architecture
 
-Run `python ai/neural_network/ии/podium_architecture.py` on the 14 Form features.
+Run `python ai/neural_network/models/podium_architecture.py` on the 14 Form features.
 Races in chronological order: 18 training, 4 validation, 28 test.
 Seeds 42–46, Adam 0.001, dropout 0.3, batch 32, minimum weighted validation loss over 100 epochs.
 Actual starters and previously examined test races. Hits ignore order.
-Curves, predictions and loss plot in `ai/neural_network/тесты/architecture/2026-12-31_09-40-07/`.
+Curves, predictions and loss plot in `ai/neural_network/experiments/architecture/2026-12-31_09-40-07/`.
 
 | Hidden layers | Parameters | Train hits | Validation hits | Test hits |
 |---|---:|---:|---:|---:|
