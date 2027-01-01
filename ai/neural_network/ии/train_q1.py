@@ -14,9 +14,19 @@ from torch.utils.data import DataLoader, TensorDataset
 
 # Direct script execution puts only this folder on the import path.
 if not __package__:
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from ai.preprocessing.q1_preprocessing import prepare_data
+from ai.preprocessing.q1_preprocessing import ROOT, prepare_data
+
+
+def record_experiment(title, settings, metrics):
+    """Append aggregate results without reading earlier entries."""
+    rendered = metrics.to_string(float_format=lambda value: f"{value:.3f}")
+    table = "\n".join(line.rstrip() for line in rendered.splitlines())
+    entry = f"\n## {title}\n\n{settings}\n\n```text\n{table}\n```\n"
+    with (ROOT / "docs/experiments.md").open("a", encoding="utf-8") as log:
+        log.write(entry)
+    print(table)
 
 
 @dataclass(frozen=True)
@@ -29,10 +39,13 @@ class Hyperparameters:
     seed: int = 42
     batch_size: int = 32
     learning_rate: float = 0.001
+    weight_decay: float = 0.0
     max_epochs: int = 100
     patience: int = 10
 
     def __post_init__(self):
+        if not math.isfinite(self.weight_decay) or self.weight_decay < 0:
+            raise ValueError("Expected finite, non-negative weight decay.")
         if self.max_epochs < 1:
             raise ValueError("max_epochs must be at least 1.")
 
@@ -41,21 +54,21 @@ NUM_CLASSES = 4  # Outside the podium, P1, P2, P3
 
 
 class Q1MLP(nn.Module):
-    def __init__(self, n_inputs, config):
+    def __init__(self, n_inputs, config, num_classes=NUM_CLASSES):
         super().__init__()
         layers = []
         for width in config.hidden_sizes:
             layers.extend([nn.Linear(n_inputs, width), nn.ReLU(), nn.Dropout(config.dropout)])
             n_inputs = width
-        layers.append(nn.Linear(n_inputs, NUM_CLASSES))
+        layers.append(nn.Linear(n_inputs, num_classes))
         self.network = nn.Sequential(*layers)
 
     def forward(self, inputs):
         return self.network(inputs)
 
 
-def build_model(n_inputs, config=Hyperparameters()):
-    return Q1MLP(n_inputs, config)
+def build_model(n_inputs, config=Hyperparameters(), num_classes=NUM_CLASSES):
+    return Q1MLP(n_inputs, config, num_classes)
 
 
 def to_tensors(X, y):
@@ -98,9 +111,11 @@ class Q1Trainer:
             raise ValueError("Unexpected classifier output shape.")
         print(f"Synthetic batch {tuple(logits.shape)}, loss {loss:.4f}. Training is off.")
 
-    def fit(self, train, validation):
+    def fit(self, train, validation, *, verbose=True):
         batches = DataLoader(TensorDataset(*train), batch_size=self.config.batch_size, shuffle=True)
-        optimizer = torch.optim.Adam(self.model.parameters(), lr=self.config.learning_rate)
+        optimizer_type = torch.optim.AdamW if self.config.weight_decay else torch.optim.Adam
+        optimizer = optimizer_type(self.model.parameters(), lr=self.config.learning_rate,
+                                   weight_decay=self.config.weight_decay)
         best_loss = math.inf
         history = []
 
@@ -109,7 +124,8 @@ class Q1Trainer:
             _, train_loss = self.evaluate(train)
             _, val_loss = self.evaluate(validation)
             history.append((train_loss, val_loss))
-            print(f"Epoch {epoch:3d}  train {train_loss:.4f}  validation {val_loss:.4f}")
+            if verbose:
+                print(f"Epoch {epoch:3d}  train {train_loss:.4f}  validation {val_loss:.4f}")
 
             if val_loss < best_loss:
                 best_loss = val_loss
@@ -119,7 +135,8 @@ class Q1Trainer:
                 break
 
         self.model.load_state_dict(best_weights)
-        print(f"Best epoch {best_epoch}, validation loss {best_loss:.4f}")
+        if verbose:
+            print(f"Best epoch {best_epoch}, validation loss {best_loss:.4f}")
         return pd.DataFrame(history, columns=["Train", "Validation"], index=range(1, epoch + 1))
 
 
@@ -127,11 +144,11 @@ def fit(model, train, validation, criterion):
     return Q1Trainer(model, criterion, Hyperparameters()).fit(train, validation)
 
 
-def weighted_loss(labels):
-    counts = torch.bincount(labels, minlength=NUM_CLASSES)
-    if len(counts) != NUM_CLASSES or (counts == 0).any():
-        raise ValueError("Training labels must include all four classes.")
-    weights = len(labels) / (NUM_CLASSES * counts.float())
+def weighted_loss(labels, num_classes=NUM_CLASSES):
+    counts = torch.bincount(labels, minlength=num_classes)
+    if len(counts) != num_classes or (counts == 0).any():
+        raise ValueError(f"Training labels must include all {num_classes} classes.")
+    weights = len(labels) / (num_classes * counts.float())
     return nn.CrossEntropyLoss(weight=weights)
 
 
@@ -179,12 +196,12 @@ def main():
     hits = podium_hits(X_val, y_val, logits)
     print(hits)
     print("Mean hits out of 3 per validation race")
-    print(hits.mean())
-
-    import matplotlib.pyplot as plt
-
-    history.plot(xlabel="Epoch", ylabel="Weighted cross-entropy")
-    plt.show()
+    record_experiment(
+        "Q1 classifier",
+        f"Full profile, seed {config.seed}, 18 training and 4 validation races. "
+        f"Selected epoch {history.Validation.idxmin()}. Mean validation hits out of three.",
+        hits.mean(),
+    )
 
 
 if __name__ == "__main__":

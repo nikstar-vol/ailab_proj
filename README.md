@@ -44,7 +44,7 @@ The local dataset covers **50 Grands Prix** and 28 drivers. Each row represents 
 | 2025 · Full season | 24 | 475 | 466 |
 | **Total** | **50** | **991** | **974** |
 
-All 50 events have Q1 results and final race classifications. For Baku 2025 the FIA records give lap finish timestamps only to whole seconds. Check the [coverage by event](docs/session.md#weekend-coverage) for timing limitations and incomplete sessions. [Notebook 02](ai/preprocessing/notebooks/02_q1_profiles.ipynb) resamples Q1 profiles at 100 points per lap in memory. [Notebook 03](ai/neural_network/03_q1_mlp.ipynb) builds a PyTorch classifier with training disabled by default.
+All 50 events have Q1 results and final race classifications. For Baku 2025 the FIA records give lap finish timestamps only to whole seconds. Check the [coverage by event](docs/session.md#weekend-coverage) for timing limitations and incomplete sessions. [Notebook 02](ai/preprocessing/notebooks/02_q1_profiles.ipynb) resamples Q1 profiles at 100 points per lap in memory. [Notebook 03](ai/neural_network/ии/03_q1_mlp.ipynb) builds a PyTorch classifier with training disabled by default.
 
 ## Repository layout
 
@@ -86,8 +86,23 @@ Once the four tables are in `data/derived/`, use Python with NumPy, pandas, scik
 
 ```sh
 python ai/preprocessing/q1_preprocessing.py
-python ai/neural_network/train_q1.py
+python ai/neural_network/ии/train_q1.py
 ```
+
+## Neural network experiments
+
+| Experiment | Command |
+|---|---|
+| Ordered podium with raw and PCA profiles | `python ai/neural_network/тесты/compare_q1.py` |
+| Regularization across three time windows | `python ai/neural_network/тесты/validate_q1.py` |
+| Binary classification with four feature sets | `python ai/neural_network/тесты/podium_experiments.py` |
+| Compare 32/16 and 128/64/32 on 14 features | `python ai/neural_network/ии/podium_architecture.py` |
+| Compact podium features | `python ai/neural_network/тесты/podium_experiments.py --compact` |
+| Teammate winner | `python ai/neural_network/тесты/podium_experiments.py --teammates` |
+
+Run the scripts from the repository root with the four derived tables and local race overviews available. Each training command appends settings, evaluation splits and aggregate metrics to the [experiment log](docs/experiments.md). Count each new model or hypothesis once. Seeds, time windows and repeat runs share its test number.
+
+Each group of five tests shares a notebook. [Tests 001–005](ai/neural_network/тесты/tests_001_005.ipynb) compare feature sets, PCA and network sizes using archived local CSVs. [Tests 006–010](ai/neural_network/тесты/tests_006_010.ipynb) compare compact podium features. [Tests 011–015](ai/neural_network/тесты/tests_011_015.ipynb) predict teammate results. The last two notebooks recompute their plots in memory without adding log entries.
 
 ## Documentation
 

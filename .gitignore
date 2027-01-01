@@ -11,6 +11,7 @@
 !/ai/preprocessing/input/.gitkeep
 /ai/preprocessing/output/**
 !/ai/preprocessing/output/.gitkeep
+/ai/neural_network/тесты/architecture/*/loss.png
 
 # Data exports and model artifacts outside the standard directories
 *.csv

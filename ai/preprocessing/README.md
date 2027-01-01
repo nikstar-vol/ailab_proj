@@ -1,6 +1,6 @@
 # Q1 preprocessing
 
-[Notebook 02](notebooks/02_q1_profiles.ipynb) and [q1_preprocessing.py](q1_preprocessing.py) read the four tables in `data/derived/` and the race dates in `data/config/events.json`. They prepare the inputs in memory. [Notebook 03](../neural_network/03_q1_mlp.ipynb) runs notebook 02, and [train_q1.py](../neural_network/train_q1.py) imports the Python module. Neither route requires the manual snapshots.
+[Notebook 02](notebooks/02_q1_profiles.ipynb) and [q1_preprocessing.py](q1_preprocessing.py) read the four tables in `data/derived/` and the race dates in `data/config/events.json`. They prepare the inputs in memory. [Notebook 03](../neural_network/ии/03_q1_mlp.ipynb) runs notebook 02, and [train_q1.py](../neural_network/ии/train_q1.py) imports the Python module. Neither route requires the manual snapshots.
 
 ## Manual experiments
 

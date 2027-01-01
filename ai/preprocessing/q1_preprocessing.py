@@ -80,24 +80,26 @@ def load_starters(folder):
     return df, y, laps
 
 
-def split_races(starters, events_file):
+def split_races(starters, events_file, train_races=18):
     events = pd.read_json(events_file).set_index("meeting_key")
     dates = pd.to_datetime(events["dates"].str[-1]).sort_values()
     meetings = starters.get_level_values("meeting_key")
     if not dates.index.is_unique or dates.isna().any() or set(dates.index) != set(meetings):
         raise ValueError("Race dates must cover exactly the starter events.")
-    if len(dates) < 23 or dates.iloc[17] == dates.iloc[18] or dates.iloc[21] == dates.iloc[22]:
+    validation_end = train_races + 4
+    if not 0 < train_races or len(dates) <= validation_end:
+        raise ValueError("Expected training races, four validation races and a later test set.")
+    if any(dates.iloc[i - 1] == dates.iloc[i] for i in (train_races, validation_end)):
         raise ValueError("Expected three chronological splits with distinct race dates.")
 
     split = pd.Series("test", index=dates.index)
-    split.iloc[:18] = "train"
-    split.iloc[18:22] = "validation"
+    split.iloc[:train_races] = "train"
+    split.iloc[train_races:validation_end] = "validation"
     return split.reindex(meetings).set_axis(starters)
 
 
-def prepare_data(root=ROOT):
+def load_inputs(root):
     df, y, laps = load_starters(root / "data/derived")
-    groups = split_races(df.index, root / "data/config/events.json")
 
     columns = [f"{name}_{i:03d}" for name in CHANNELS for i in range(len(GRID))]
     profiles = pd.DataFrame(np.nan, index=df.index, columns=columns)
@@ -109,6 +111,10 @@ def prepare_data(root=ROOT):
         raise ValueError("Non-finite telemetry in a recorded profile.")
 
     numeric = pd.concat([df[CONTEXT], profiles], axis=1)
+    return numeric, df[FLAGS], y
+
+
+def prepare_splits(numeric, flags, y, groups):
     train = numeric.loc[groups == "train"]
     if train.isna().all().any():
         raise ValueError("Cannot calculate a training mean for an entirely missing feature.")
@@ -122,15 +128,21 @@ def prepare_data(root=ROOT):
     scaled = preprocessor.transform(numeric)
 
     # Keep the two binary flags unchanged and preserve the column order from 02.
-    X = pd.concat([scaled[CONTEXT], df[FLAGS], scaled[columns]], axis=1)
+    X = pd.concat([scaled[CONTEXT], flags, scaled.drop(columns=CONTEXT)], axis=1)
     if not X.index.equals(y.index) or not np.isfinite(X).all().all():
         raise ValueError("Invalid model inputs or misaligned labels.")
 
     splits = {}
-    for name in ("train", "validation", "test"):
+    for name in groups.unique():
         rows = groups == name
         splits[name] = X.loc[rows], y.loc[rows]
     return splits, preprocessor
+
+
+def prepare_data(root=ROOT):
+    numeric, flags, y = load_inputs(root)
+    groups = split_races(numeric.index, root / "data/config/events.json")
+    return prepare_splits(numeric, flags, y, groups)
 
 
 if __name__ == "__main__":
