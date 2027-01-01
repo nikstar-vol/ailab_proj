@@ -1,8 +1,12 @@
-# MLP overfitting on Formula 1 qualifying telemetry
+# Predicting the Formula 1 podium
+
+**Phase 3 is planned.** Can a model improve on the starting grid by comparing all starters in the same race? The [Phase 3 research plan](docs/phase-3-research-plan.md) covers driver features, race-level models, ranking losses, training sample size and final evaluation. The first proposed experiment is test 037.
+
+## Phase 2 · MLP overfitting on qualifying telemetry
 
 **Phase 2 is complete.** Across 12 validation races, the starting grid averaged 2.083 correct podium picks out of three. The best multilayer perceptron (MLP) averaged 1.950 after PCA retained 80% of the training profile variance. Training covered only 10–18 races.
 
-[Main findings](docs/conclusions-and-observations/README.md) · [Logbook for tests 016–036](docs/conclusions-and-observations/phase-2-logbook.md) · [Research plan](docs/ailab_research_plan.md)
+[Main findings](docs/conclusions-and-observations/README.md) · [Logbook for tests 016–036](docs/conclusions-and-observations/phase-2-logbook.md) · [Phase 2 research plan](docs/ailab_research_plan.md)
 
 ## Lap resolution
 
