@@ -1,12 +1,11 @@
 # Keep the local dataset out of Git, including small tables and snapshots.
 /data/**
-!/data/**/
-!/data/**/.gitkeep
-!/data/README.md
+!/data/config/
 !/data/config/*.json
-!/data/pipeline/**/*.cjs
-!/data/tests/**/*.cjs
-!/data/archive/**/*.cjs
+!/data/derived/
+!/data/derived/.gitkeep
+!/data/events/
+!/data/events/.gitkeep
 /ai/preprocessing/input/**
 !/ai/preprocessing/input/.gitkeep
 /ai/preprocessing/output/**

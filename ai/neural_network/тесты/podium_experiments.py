@@ -1,4 +1,4 @@
-"""Run 001–004 by default, 006–010 with --compact or 011–015 with --teammates."""
+"""Run 001–004 by default or select a numbered study with a command-line option."""
 
 import argparse
 import sys
@@ -11,11 +11,11 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from ai.neural_network.ии.podium_features import (
-    ENGINEERED, POSITIONS, compact_inputs, podium_inputs, teammate_inputs,
+    ENGINEERED, POSITIONS, compact_inputs, podium_inputs, podium_tables, teammate_inputs,
 )
 from ai.neural_network.ии.train_q1 import Hyperparameters, Q1Trainer, build_model, record_experiment, to_tensors, weighted_loss
 from ai.neural_network.тесты.compare_q1 import compress_profiles
-from ai.preprocessing.q1_preprocessing import ROOT, prepare_splits, split_races
+from ai.preprocessing.q1_preprocessing import CONTEXT, FLAGS, ROOT, prepare_splits, split_races
 
 BLOCKS = {
     "006": ["gap_pct"],
@@ -24,6 +24,7 @@ BLOCKS = {
     "009": ["brake_share_pp", "accel_m_s2"],
 }
 SEEDS = range(42, 47)
+RESOLUTIONS = {"017": 10, "018": 25, "019": 50, "020": 100}
 PAIR_MODELS = {
     "011": ["grid_gap"],
     "012": ["grid_gap", "q1_edge"],
@@ -56,6 +57,7 @@ def run_model(splits, seed):
     trainer = Q1Trainer(model, weighted_loss(train[1], num_classes=2), config)
     # Record the full curve. fit restores the lowest validation loss before scoring.
     history = trainer.fit(train, validation, verbose=False)
+    history.attrs["parameters"] = sum(p.numel() for p in model.parameters() if p.requires_grad)
     history.index.name = "epoch"
     best_epoch = history.Validation.idxmin()
     predictions = []
@@ -65,6 +67,58 @@ def run_model(splits, seed):
         for row in podium_picks(scores, y):
             predictions.append(dict(row, split=split, loss=loss, best_epoch=best_epoch))
     return history.reset_index(), predictions
+
+
+def resolution_comparison():
+    """Sample each grid directly from the original lap. Reuse 100 points for controls."""
+    predictions, curves = [], []
+    context = set(ENGINEERED + CONTEXT + FLAGS)
+    for name, points in RESOLUTIONS.items():
+        numeric, flags, labels = podium_tables(points=points)
+        for count in (10, 14, 18):
+            groups = split_races(labels.index, ROOT / "data/config/events.json", count)
+            keep = groups.ne("test") if count < 18 else groups.notna()
+            splits, _ = prepare_splits(numeric.loc[keep], flags.loc[keep], labels.loc[keep], groups.loc[keep])
+            columns = splits["train"][0].columns
+            raw = columns[~columns.str.startswith("relative_speed_")]
+            if len(raw) != 18 + 6 * points or not context.issubset(raw):
+                raise ValueError("Expected 18 context inputs and six channels per point.")
+            variants = {name: raw}
+            if points == 100:
+                variants["016"] = columns[columns.isin(context)]
+                variants["003"] = columns
+                for split, (X, y) in splits.items():
+                    for row in podium_picks(-X.grid_position, y):
+                        predictions.append(dict(row, model="Grid", window=count, split=split))
+            for model, inputs in variants.items():
+                print(f"{model} · {len(inputs)} inputs · {count} training races", flush=True)
+                data = {key: (X[inputs], y) for key, (X, y) in splits.items()}
+                for seed in SEEDS:
+                    history, rows = run_model(data, seed)
+                    meta = dict(model=model, window=count, seed=seed, inputs=len(inputs),
+                                parameters=history.attrs["parameters"])
+                    curves.append(history.assign(**meta, selected=history.epoch.eq(rows[0]["best_epoch"])))
+                    predictions.extend(dict(row, **meta) for row in rows)
+    history = pd.concat(curves, ignore_index=True)
+    history["gap"] = history.Validation - history.Train
+    return pd.DataFrame(predictions), history
+
+
+def resolution_summary(scores, history):
+    """Average over the same twelve validation races for every seed."""
+    val = scores.loc[scores.split.eq("validation")]
+    summary = val.groupby(["model", "window"]).hits.mean().unstack().add_prefix("val_")
+    summary["validation"] = val.groupby("model").hits.mean()
+    summary["seed_sd"] = val.groupby(["model", "seed"]).hits.mean().groupby("model").std()
+    final = scores.loc[scores.window.eq(18)]
+    for split, key in (("train", "train_18"), ("test", "retro_28")):
+        summary[key] = final.loc[final.split.eq(split)].groupby("model").hits.mean()
+    selected = history.loc[history.selected].groupby("model")
+    summary["inputs"] = selected.inputs.first()
+    summary["parameters"] = selected.parameters.first()
+    summary["selected_gap"] = selected.gap.mean()
+    summary["gap_100"] = history.loc[history.epoch.eq(100)].groupby("model").gap.mean()
+    return summary.loc[["Grid", "016", *RESOLUTIONS, "003"]]
 
 
 def compact_window(tables, count, variants, *, include_test=False):
@@ -201,8 +255,22 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--compact", action="store_true", help="Test small feature groups against the grid.")
     mode.add_argument("--teammates", action="store_true", help="Predict which teammate finishes ahead.")
+    mode.add_argument("--resolution", action="store_true", help="Compare Q1 lap resolutions in tests 016–020.")
     args = parser.parse_args()
     torch.set_num_threads(1)
+    if args.resolution:
+        scores, history = resolution_comparison()
+        record_experiment(
+            "Tests 016–020 · Q1 profile resolution",
+            "016 uses 18 context inputs. 017–020 add six channels at 10/25/50/100 distance points. "
+            "003 repeats 020 with relative speed added. MLP 32/16, dropout 0.30, Adam 0.001, batch 32, "
+            "seeds 42–46. Fit preprocessing on training races only. Four races after 10/14/18 select "
+            "the lowest weighted validation loss in 100 epochs. Gap = validation minus training loss, "
+            "averaged across windows and seeds. Hits out of three, seed SD over 12-race means. "
+            "Last 28 races reused after 18/4. Actual starters. Input width also changes parameter count.",
+            resolution_summary(scores, history),
+        )
+        return
     if args.teammates:
         predictions = teammate_comparison()
         record_experiment(

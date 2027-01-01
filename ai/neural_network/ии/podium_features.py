@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 from ai.preprocessing.q1_preprocessing import (
-    CONTEXT, FLAGS, KEYS, ROOT, load_inputs, load_starters, prepare_splits, split_races,
+    CONTEXT, FLAGS, GRID, KEYS, ROOT, load_inputs, load_starters, prepare_splits, split_races,
 )
 
 POSITIONS = ["grid_position", "qualifying_position"]
@@ -79,8 +79,8 @@ def race_features(numeric, records):
     return pd.concat([data, relative], axis=1)
 
 
-def podium_tables(root=ROOT):
-    numeric, flags, target = load_inputs(root)
+def podium_tables(root=ROOT, *, points=len(GRID)):
+    numeric, flags, target = load_inputs(root, points)
     records = race_records(root)
     if set(records.index) != set(target.index) or not records.podium.reindex(target.index).eq(target.gt(0)).all():
         raise ValueError("Starter keys or podium labels disagree with the overview files.")

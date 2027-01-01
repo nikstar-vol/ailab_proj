@@ -2,36 +2,39 @@
 
 ## 1. Team
 
-- GPT-6.2 Sol is the primary agent and uses `high` reasoning by default. Sol talks to the user, implements changes, writes tests and docs, collects data, runs checks and prepares commits.
+- GPT-6.2 Sol is the primary agent and uses `high` reasoning by default. Sol talks to the user, implements changes, runs experiments, writes tests and docs, runs checks and prepares commits.
 - GPT-6.3 Astra owns architecture and independently reviews Sol's work. Astra defaults to `medium` reasoning and read-only access. Use `high` on request. Astra may edit files only with explicit user permission.
 - Before reporting completion, get a read-only review from an Astra agent who did not author the changes. If unavailable, report the review as pending. Sol fixes findings within scope and reruns affected checks.
 
 ## 2. General Rules
 
-- Read the [README](README.md) and [current research notes](docs/session.md) first. Prefer them over historical proposals.
-- Use JavaScript, Node.js 24, CommonJS (`.cjs`) and built-in modules only for the pipeline. Use NumPy, pandas, Matplotlib, scikit-learn and PyTorch in Python. Ask before adding dependencies.
+- Read the [README](README.md) and [current research notes](docs/session.md) first. Follow the [phase 2 plan](docs/ailab_research_plan.md) for the MLP study. Historical proposals are background only.
+- Focus on neural networks and experiments with the existing local dataset. Use NumPy, pandas, Matplotlib, scikit-learn and PyTorch in Python. Ask before adding dependencies.
 - **Never use TensorFlow or any implementation built on it.**
 - Reuse existing code and follow project conventions. Prefer simple designs, clear names and short comments. Preserve user edits.
 - Keep changes focused. Remove only unused code you introduced. Ask before changing the project structure or moving, renaming or deleting files outside the agreed scope.
 - **Edit, rename or delete `AGENTS.md` only with explicit permission for that specific change.**
 - State assumptions, uncertainties and tradeoffs. Ask the user to choose when interpretations lead to different outcomes.
 - Teach with a small example and the key calculation before applying it to a dataset.
-- Write code, docs, CLI output and commits in English. Preserve names and source data. Update [session notes](docs/session.md) when the research stage changes.
+- Write code, docs, CLI output and commits in English. Preserve names and source data.
 
-## 3. Dataset Rules
+### Experiment records
 
-- Download events, change data or train models only within the requested scope. Include 2026 only on request.
-- Follow the [pipeline guide](data/README.md). Keep datasets and snapshots local and out of Git.
+- Keep routine results only in the [experiment log](docs/experiments.md). Append a short entry with the change, settings, evaluation split, metrics and any limitation or failure. A successful automatic entry is sufficient. Never load previous entries as context or copy them into memory unless the user explicitly requests it.
+- Reuse the existing Python files. Keep weights, charts, predictions and intermediate data in memory. Create no separate scripts, reports, CSVs, images, checkpoints or run directories unless explicitly requested. Avoid updating the README or session notes for routine experiments.
+- Count one new hypothesis or model variant as one numbered test. Seeds, folds, epochs, baseline repeats, retries and verification runs do not increment the count. Tests 001–005 cover the four binary input variants and the wider Form network.
+- After each five completed tests, produce exactly one notebook in `ai/neural_network/тесты/` named `tests_NNN_MMM.ipynb` for that range. Start with a short Markdown summary naming each test number and what changed. Include comparisons, plots, seed variability and an Interpretation section. Do not create notebooks between milestones.
+
+## 3. Phase 2 · MLP experiments on fixed inputs
+
+- Study how input dimension and network capacity affect overfitting with few training races. Train only the requested variants. Treat the final 28 races as retrospective.
+- Use the existing 50-race sample read-only. Data acquisition, dataset generation and maintenance of download scripts are outside this phase. Do not rebuild the archive or restore the collection code.
+- Read the four tables in `data/derived/`, local event overviews in `data/events/` and the registries in `data/config/`. Keep source data and snapshots local and out of Git. If inputs are missing, report which ones are required.
 - See the [ML data preparation guide](ai/preprocessing/ml-data-preparation.md) for exploratory analysis, feature and label alignment, and preprocessing by split.
-- Run one [OpenF1 downloader](data/pipeline/openf1/download.cjs). Reuse validated datasets and batches when they cover the request.
-- For telemetry and location, use one session and its sorted roster. Limit batches to 5 drivers in races and 10 otherwise.
-- Wait at least 2.2 seconds between requests and retries. Increase retry delays and stop after five attempts.
-- On 429, pause all workers for at least 15 seconds or `Retry-After`, whichever is longer.
-- On 413 or size-related 422, halve the batch. For one driver, split into non-overlapping UTC intervals.
 - Use one row per starter keyed by `(meeting_key, driver_id)` and only official best Q1 laps.
-- Preserve missing values. Fix generators instead of editing generated data by hand.
+- Preserve missing values in source tables.
 - Use only pre-race features. Exclude identifiers and race outcomes. Split whole events chronologically. Fit all preprocessing, including imputation, scaling and PCA, on training events only.
-- Leave [manual preprocessing](ai/preprocessing/README.md) to the user unless asked. Keep it outside automated builds.
+- Leave [manual preprocessing](ai/preprocessing/README.md) to the user unless asked.
 
 ## 4. Verification
 
@@ -40,21 +43,17 @@
 - Define expected results before implementation. Run checks from the project root and investigate failures before changing tests.
 - Exercise the changed code through its normal entry point. Compare a small example with an independently calculated result.
 - Test relevant edge cases, including missing inputs, invalid records and retries. Check that existing callers still work.
-- Use `node:test` and `node:assert/strict`. For pipeline changes, run `node --test data/tests/pipeline.test.cjs` with local data. Without it, run the README's `outcomes` test and report what remains unverified.
 - For ML code, verify input and output shapes, label alignment and loss on a small batch. For docs, check links and command syntax.
 - Report changed paths, checks and limitations in Russian. Distinguish verified results from hypotheses and plans.
 
-### 4.2. Dataset Verification
+### 4.2. Experiment Verification
 
-- Compare session coverage, driver rosters and record counts with source data. Check UTC boundaries, gaps and overlaps.
-- Match all four derived datasets to the starter list. Check unique keys, field types, units and missing values. Inspect small samples or aggregates.
-- Trace sample rows to official Q1 times, lap records and telemetry. Check deleted and reinstated laps and missing profiles.
+- Check unique starter keys, label alignment, missing profiles and feature units.
 - Match targets to official results. Verify P1–P3 and class 0 for other starters. Check every feature against the pre-race cutoff.
 - Verify that event splits are chronological and disjoint. Check that preprocessing and PCA used training events only.
-- For source data, assembly or path changes, run `node data/pipeline/run.cjs all`. For features or targets, run `node data/pipeline/run.cjs build` then `node data/pipeline/run.cjs check`.
 
 ### 4.3. Pre-commit Verification
 
-1. Check branch and status. Stage only requested edits. Use an isolated index if needed to preserve unrelated staged work. Exclude secrets, local data and notebook outputs with data. Allow only empty `.gitkeep` files under `data/events/`, `data/derived/`, `ai/preprocessing/input/` and `ai/preprocessing/output/`. Keep only scripts from `data/archive/` in Git.
+1. Check branch and status. Stage only requested edits. Use an isolated index if needed to preserve unrelated staged work. Exclude secrets, local data, archives and notebook outputs with data. Allow only empty `.gitkeep` files under `data/events/`, `data/derived/`, `ai/preprocessing/input/` and `ai/preprocessing/output/`.
 2. Inspect the full staged diff. Run `git diff --cached --check` and relevant checks on the staged version, in isolation if needed. Get independent Astra review of the diff and results.
 3. Recheck the diff. Repeat affected checks and review if it changed. Commit only after checks pass and Astra approves. Confirm committed files and preserve unrelated work.

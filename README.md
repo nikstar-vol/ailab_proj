@@ -1,37 +1,25 @@
-# Formula 1 podium prediction with Q1 telemetry
+# MLP overfitting on Formula 1 qualifying telemetry
 
-Can a driver’s best lap in the first qualifying session (Q1) improve a podium prediction based on the starting grid? This project also asks whether principal component analysis (PCA) reduces overfitting in a multilayer perceptron (MLP) trained on lap profiles.
+Phase 2 studies how a multilayer perceptron (MLP) behaves when its input has hundreds of features and training covers only 10–18 races. Predicting three podium finishers from pre-race information gives us a way to measure what the network learns. See the [research plan](docs/ailab_research_plan.md) for the hypotheses and controls.
 
-## How the data flows
+## Lap resolution
 
-Cloning this repository gives you the code, event list and documentation. The race data comes separately from [OpenF1](https://openf1.org/docs/) and stays on your machine.
+The [comparison notebook](ai/neural_network/тесты/tests_016_020.ipynb) plots loss by epoch, the validation–training loss gap, podium hits and variation across five seeds. It uses the same 18 context features for all five models. Each additional point on the best official Q1 lap adds six values. The three highest scores earn one hit per correct driver, regardless of order.
 
-```mermaid
-flowchart TD
-    GH["GitHub<br/>Code and event list"] -->|git clone| CODE
-    F1["OpenF1 API<br/>Timing, telemetry and results"] -->|Download JSON| RAW
+| Model | Inputs | Validation hits · 12 races | Seed SD | Retrospective hits · 28 races |
+|---|---:|---:|---:|---:|
+| Starting grid | 1 | 2.083 | — | 2.107 |
+| 016 · Context only | 18 | 1.883 | 0.112 | 2.064 |
+| 017 · 10 points | 78 | 1.817 | 0.137 | 1.814 |
+| 018 · 25 points | 168 | 1.817 | 0.137 | 1.836 |
+| 019 · 50 points | 318 | 1.600 | 0.137 | 1.829 |
+| 020 · 100 points | 618 | 1.617 | 0.240 | 1.714 |
 
-    subgraph LOCAL["On your computer"]
-        CODE["data/pipeline/ and data/config/"] --> ASSEMBLE["Assemble each race weekend"]
-        RAW[("Raw session files")] --> ASSEMBLE
-        ASSEMBLE --> EVENTS[("Local exports<br/>data/events/")]
-        EVENTS -->|Verify and build offline| BUILD["One record per driver<br/>for each race they started"]
-        BUILD --> Q1["Best official Q1 lap<br/>q1.csv and q1_samples.jsonl"]
-        BUILD --> X["Pre-race inputs<br/>features.csv"]
-        BUILD --> Y["Race outcome<br/>targets.csv"]
-    end
+The 10- and 25-point profiles each gained 0.20 validation hits per race over the 100-point profile. Neither beat context alone on average. Increasing the number of points also increased the number of trainable parameters. A comparison at similar parameter counts remains open. The same validation races selected epochs, and the last 28 races were examined before this study.
 
-    classDef source fill:#e0e7ff,stroke:#6366f1,color:#1e1b4b
-    classDef input fill:#ccfbf1,stroke:#0d9488,color:#134e4a
-    classDef outcome fill:#ffedd5,stroke:#ea580c,color:#7c2d12
-    class GH,F1 source
-    class Q1,X input
-    class Y outcome
-```
+## Local inputs
 
-For example, in Abu Dhabi in 2023, Max Verstappen’s best Q1 lap took **84.160 seconds**. The pipeline keeps the full lap profile and records the lap time, speed range and starting position in `features.csv`. His race result goes into a separate file, `targets.csv`, so the model can be evaluated without giving it the answer.
-
-All four outputs live in `data/derived/`. Downloading and assembling race weekends are separate steps. Once the exports are in place, you can rebuild the tables offline with `node data/pipeline/run.cjs all`.
+Phase 2 reads a fixed local sample. Training requires `features.csv`, `targets.csv`, `q1.csv` and `q1_samples.jsonl` in `data/derived/`. The resolution and Form studies also read `*_overview.json` under `data/events/` for previous results. The tracked registries in `data/config/` define race dates and driver identities. The download and dataset-building tools have been retired. A fresh clone requires the local tables and overviews to run these experiments.
 
 ## Current status
 
@@ -46,53 +34,18 @@ The local dataset covers **50 Grands Prix** and 28 drivers. Each row represents 
 
 All 50 events have Q1 results and final race classifications. For Baku 2025 the FIA records give lap finish timestamps only to whole seconds. Check the [coverage by event](docs/session.md#weekend-coverage) for timing limitations and incomplete sessions. [Notebook 02](ai/preprocessing/notebooks/02_q1_profiles.ipynb) resamples Q1 profiles at 100 points per lap in memory. [Notebook 03](ai/neural_network/ии/03_q1_mlp.ipynb) builds a PyTorch classifier with training disabled by default.
 
-## Repository layout
+## Neural network experiments
 
-```text
-AIlab/
-├── data/
-│   ├── config/           Event definitions and persistent driver IDs
-│   ├── pipeline/         OpenF1 downloads, assembly and verification
-│   ├── events/           Local exports by season and circuit
-│   ├── derived/          Q1 samples, features and labels
-│   ├── tests/            Dataset checks and regression tests
-│   └── archive/          Original example and local season snapshots
-├── ai/
-│   ├── preprocessing/    Feature preparation and exploration
-│   │   ├── input/        Local copies for manual experiments
-│   │   ├── notebooks/    Exploration (01) and lap profiles (02)
-│   │   └── output/       Local snapshots and plots
-│   └── neural_network/   PyTorch classifier, notebook 03 and training script
-└── docs/                 Shared research notes
-```
-
-## Getting started
-
-Run commands from the project root. The data pipeline uses **Node.js 24** with built-in modules only. Git includes the code and registries. Event exports, derived tables and experiment snapshots stay local.
-
-To check the feature and label rules without downloading data, run
-
-```sh
-node --test --test-name-pattern="outcomes" data/tests/pipeline.test.cjs
-```
-
-With the [local event exports](data/README.md) in place, run the full pipeline.
-
-```sh
-node data/pipeline/run.cjs all
-```
-
-Once the four tables are in `data/derived/`, use Python with NumPy, pandas, scikit-learn and PyTorch to check preprocessing and the classifier. Both commands work in memory. Training is off by default.
+Run from the repository root with NumPy, pandas, scikit-learn, Matplotlib and PyTorch. Check the inputs and model in memory with
 
 ```sh
 python ai/preprocessing/q1_preprocessing.py
 python ai/neural_network/ии/train_q1.py
 ```
 
-## Neural network experiments
-
 | Experiment | Command |
 |---|---|
+| Lap resolution · 016–020 and repeat 003 | `python ai/neural_network/тесты/podium_experiments.py --resolution` |
 | Ordered podium with raw and PCA profiles | `python ai/neural_network/тесты/compare_q1.py` |
 | Regularization across three time windows | `python ai/neural_network/тесты/validate_q1.py` |
 | Binary classification with four feature sets | `python ai/neural_network/тесты/podium_experiments.py` |
@@ -102,7 +55,7 @@ python ai/neural_network/ии/train_q1.py
 
 Run the scripts from the repository root with the four derived tables and local race overviews available. Each training command appends settings, evaluation splits and aggregate metrics to the [experiment log](docs/experiments.md). Count each new model or hypothesis once. Seeds, time windows and repeat runs share its test number.
 
-Each group of five tests shares a notebook. [Tests 001–005](ai/neural_network/тесты/tests_001_005.ipynb) compare feature sets, PCA and network sizes using archived local CSVs. [Tests 006–010](ai/neural_network/тесты/tests_006_010.ipynb) compare compact podium features. [Tests 011–015](ai/neural_network/тесты/tests_011_015.ipynb) predict teammate results. The last two notebooks recompute their plots in memory without adding log entries.
+Each group of five tests shares a notebook. [Tests 001–005](ai/neural_network/тесты/tests_001_005.ipynb) compare feature sets, PCA and network sizes using archived local CSVs. [Tests 006–010](ai/neural_network/тесты/tests_006_010.ipynb) compare compact podium features. [Tests 011–015](ai/neural_network/тесты/tests_011_015.ipynb) predict teammate results. From 006 onward the notebooks recompute their plots in memory without adding log entries.
 
 ### Saved comparisons and weights
 
@@ -141,7 +94,6 @@ The window key counts past training races. For the MLP bundles, fill the ordered
 
 ## Documentation
 
-- [Pipeline guide](data/README.md) — required files, commands and output schemas
 - [ML data preparation guide](ai/preprocessing/ml-data-preparation.md) — an example of missing-value handling, exploratory checks and the F1 train/validation/test workflow
 - [Preprocessing guide](ai/preprocessing/README.md) — telemetry fields, timestamps and sample laps
 - [Research notes](docs/session.md) — verified coverage, missing data and next steps

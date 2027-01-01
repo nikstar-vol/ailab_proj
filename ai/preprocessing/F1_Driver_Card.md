@@ -1,6 +1,6 @@
 # Formula 1 · Building a driver card from telemetry
 
-> This earlier design uses Monza 2024 to illustrate feature engineering. The [current pipeline](../../README.md) uses a smaller set of features and the key `(meeting_key, driver_id)`. The examples below retain the original proposal.
+> This earlier design uses Monza 2024 to illustrate feature engineering. The [current dataset](../../README.md) uses a smaller set of features and the key `(meeting_key, driver_id)`. The examples below retain the original proposal.
 
 A **driver card** records a driver’s identity and numerical features available before a specific race. Each card occupies one row in the final table. A Grand Prix with 20 entrants produces 20 rows. The same drivers receive new cards at the next event.
 

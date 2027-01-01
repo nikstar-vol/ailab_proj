@@ -4,7 +4,7 @@
 
 ## Manual experiments
 
-The input snapshots stay outside Git. On a fresh checkout, first obtain the local event exports and run `node data/pipeline/run.cjs build` from the project root. Copy `q1.csv` and `q1_samples.jsonl` from `data/derived/` into `ai/preprocessing/input/` to initialize the workspace. Keep existing snapshots if you want to reproduce an earlier experiment.
+The input snapshots stay outside Git. Copy `q1.csv` and `q1_samples.jsonl` from `data/derived/` into `ai/preprocessing/input/` to initialize the workspace. Keep existing snapshots if you want to reproduce an earlier experiment.
 
 **Start with `q1.csv`.** Find the row for `1226` and `max_verstappen`. Then open `q1_samples.jsonl` and find the object with the same `meeting_key` and `driver_id`. The CSV describes the lap. The JSONL file contains its samples.
 
@@ -14,9 +14,9 @@ The input snapshots stay outside Git. On a fresh checkout, first obtain the loca
 | [notebooks/](notebooks/) | Exploration and profile preparation in notebooks 01 and 02 |
 | `output/` | Your processed tables, plots and intermediate files |
 
-The main pipeline leaves this workspace untouched. Rebuilding the project will not refresh these copies. The two Q1 input files exclude race labels. For all 50 Grands Prix, use the [four files in `data/derived/`](../../data/README.md#outputs-in-dataderived). They cover 991 starts, 975 official Q1 times and 974 usable profiles.
+The two Q1 input files exclude race labels. For all 50 Grands Prix, use the [four files in `data/derived/`](../../README.md#local-inputs). They cover 991 starts, 975 official Q1 times and 974 usable profiles.
 
-The local exploration files in `output/` are separate snapshots. `q1_combined.jsonl` has one row per start. `q1_exploration.csv` contains 309,220 telemetry samples and 17 rows for missing profiles. Both include `target`. Keep it out of model inputs and group samples by `(meeting_key, driver_id)` before building driver cards. These files stay local and the pipeline does not generate them.
+The local exploration files in `output/` are separate snapshots. `q1_combined.jsonl` has one row per start. `q1_exploration.csv` contains 309,220 telemetry samples and 17 rows for missing profiles. Both include `target`. Keep it out of model inputs and group samples by `(meeting_key, driver_id)` before building driver cards. These files stay local.
 
 Use `q1_missing` to check for an official time and check `profile` separately before reading telemetry. At Miami 2025, Russell recorded 87.014 s, but all 332 car readings were zero. The raw event retains them. The derived row has the flag `zeroed_telemetry`, blank speed fields and a null profile. In Baku 2025, `fia_finish_whole_second` marks 19 profiles whose finish timestamps have whole-second precision.
 
@@ -28,7 +28,7 @@ Open [01_q1_exploration.ipynb](notebooks/01_q1_exploration.ipynb) and run all ce
 
 ## What has already been done
 
-The pipeline selected each starter’s best official Q1 lap where one was available. Samples are grouped by lap and retain the original timestamps and sensor codes. Missing values have not been imputed. The streams have not been resampled by distance or standardized.
+The inventory contains each starter’s best official Q1 lap where one was available. Samples are grouped by lap and retain the original timestamps and sensor codes. Missing values have not been imputed. The streams have not been resampled by distance or standardized.
 
 The original `input/` snapshot covers only the three Abu Dhabi events with meeting keys `1226` (2023), `1252` (2024) and `1276` (2025). Each file has 60 records, including 59 available profiles. The profiles contain 18,545 car samples and 19,073 location records.
 

@@ -67,3 +67,19 @@ later Grid     268   190     0.709       0     0               0              0 
       014      268   187     0.698       3     6               2              5        161     216  0.190
       015      268   191     0.713       9     8               3              4        165     216  0.184
 ```
+
+## Tests 016–020 · Q1 profile resolution
+
+016 uses 18 context inputs. 017–020 add six channels at 10/25/50/100 distance points. 003 repeats 020 with relative speed added. MLP 32/16, dropout 0.30, Adam 0.001, batch 32, seeds 42–46. Fit preprocessing on training races only. Four races after 10/14/18 select the lowest weighted validation loss in 100 epochs. Gap = validation minus training loss, averaged across windows and seeds. Hits out of three, seed SD over 12-race means. Last 28 races reused after 18/4. Actual starters. Input width also changes parameter count.
+
+```text
+window  val_10  val_14  val_18  validation  seed_sd  train_18  retro_28  inputs  parameters  selected_gap  gap_100
+model
+Grid     2.250   2.000   2.000       2.083      NaN     2.167     2.107     NaN         NaN           NaN      NaN
+016      1.600   2.050   2.000       1.883    0.112     2.389     2.064  18.000    1170.000         0.050    0.899
+017      1.500   1.850   2.100       1.817    0.137     2.211     1.814  78.000    3090.000         0.115    1.426
+018      1.500   1.850   2.100       1.817    0.137     2.367     1.836 168.000    5970.000         0.159    3.706
+019      1.350   1.650   1.800       1.600    0.137     2.678     1.829 318.000   10770.000         0.208    3.481
+020      1.400   1.600   1.850       1.617    0.240     2.911     1.714 618.000   20370.000         0.247    1.755
+003      1.700   1.350   1.900       1.650    0.246     2.956     1.693 718.000   23570.000         0.271    1.653
+```

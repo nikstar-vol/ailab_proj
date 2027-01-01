@@ -1,8 +1,78 @@
 # Formula 1 research notes · 2023–2025
 
-**Manual preprocessing.** The [independent workspace](../ai/preprocessing/README.md) is reserved for the user’s own preprocessing code. The Q1 inventory and samples in `ai/preprocessing/input/` are a snapshot of the 60 Abu Dhabi entries. The main pipeline leaves these copies unchanged. Use `data/derived/` for the expanded sample.
+**Manual preprocessing.** The [independent workspace](../ai/preprocessing/README.md) is reserved for the user’s own preprocessing code. The Q1 inventory and samples in `ai/preprocessing/input/` are a snapshot of the 60 Abu Dhabi entries. Use `data/derived/` for the expanded sample.
 
 **Current status.** The four files in `data/derived/` cover 991 starts across 50 Grands Prix. There are 975 official best Q1 times and 974 usable profiles with 309,220 car samples and 315,879 location records. Sixteen starters had no official Q1 time. One further car feed was entirely zero. The local notebook snapshots in `ai/preprocessing/output/` cover the same starts.
+
+## Phase 2 · Lap resolution
+
+The [research plan](ailab_research_plan.md) and [tests 016–020](../ai/neural_network/тесты/tests_016_020.ipynb) focus on overfitting with high-dimensional inputs. The local inputs are fixed. The archive coverage and source checks below document how the sample was assembled.
+
+Across 12 validation races, the 10- and 25-point profiles tied at 1.817 hits per race. Each beat the 100-point profile in all three windows. The 18-feature context control led the five networks at 1.883. The starting grid scored 2.083. The [results table](../README.md#lap-resolution) separates the 28 previously examined races from validation.
+
+## Form model capacity
+
+The [architecture experiment](../ai/neural_network/ии/podium_architecture.py) increased the hidden layers from 32/16 to 128/64/32 on the same 14 Form features. Both networks used seeds 42–46, Adam at 0.001, batches of 32 and dropout of 0.30. Training continued for 100 epochs. Each run used the lowest validation loss to select the weights for scoring.
+
+| Hidden layers | Parameters | Median selected epoch | Train hits | Validation hits | Test hits |
+|---|---:|---:|---:|---:|---:|
+| 32/16 | 1,042 | 48 | 2.300 | 2.000 | 2.021 |
+| 128/64/32 | 12,322 | 19 | 2.344 | 2.050 | 2.043 |
+
+Across five runs on the same 28 test races the larger network gained three correct picks in total. It scored higher for three seeds, tied for one and scored lower for one. By epoch 100 the larger network had lower mean training loss (0.120 versus 0.158) and higher mean validation loss (0.583 versus 0.241). The learning curves show earlier overfitting with the larger network. Four validation races and repeated use of these test races limit the conclusions.
+
+## Binary podium experiments
+
+[Tests 001–005](../ai/neural_network/тесты/tests_001_005.ipynb) summarize the [binary experiments](../ai/neural_network/тесты/podium_experiments.py) and the wider Form network. The four MLPs predict podium membership. Each race contributes three picks ranked by positive class score. Equal scores follow grid order. A correct pick counts once, regardless of finish position. Class weighting makes the scores unsuitable as calibrated probabilities.
+
+The [feature builder](../ai/neural_network/ии/podium_features.py) uses actual starters and official best Q1 laps. Q1 rank and the gap to the fastest lap use available starter times. The teammate gap is the driver's time minus the teammate's time in seconds. Missing teammates and missing profiles stay in the sample. The [penalty registry](../ai/neural_network/ии/grid_penalties.json) encodes the published grid drops from the Formula 1 starting-grid notes linked in the race tables below. Each meeting maps driver codes to the sum of explicit place penalties or `back` for a back-of-grid order. Empty entries mean no such penalty was listed. Pit-lane starts and qualifying disqualifications are separate rulings. For example, the [Abu Dhabi 2024 grid](https://www.formula1.com/en/results/2024/races/1252/abu-dhabi/starting-grid) records a ten-place penalty for Leclerc.
+
+Form uses up to five earlier starts per driver in the archive. It includes mean classified finish, podium rate and retirement rate from the overview DNF field. Team form averages the last five available race means under the recorded team name. Missing finishes are skipped in means. A new driver has missing history until the next start. Histories advance after each race, including past test races, with no refitting. The archive has only two 2023 races. Late withdrawals can change field-relative inputs and the set of eligible drivers.
+
+The telemetry models add Q1 time, speed range, a missing-profile flag and 700 profile values. Six channels at 100 distances supply 600 values. Each of 100 relative speeds is `100 × (driver speed / field mean speed − 1)` at that point. Training races alone supply imputation means, scales and PCA. The first 94 components retain 95.06% of the standardized profile variance.
+
+| Inputs | Width | Training hits | Validation hits | Test hits |
+|---|---:|---:|---:|---:|
+| Grid reference | 1 | 2.17 | 2.00 | 2.11 |
+| Grid and qualifying positions | 2 | 2.17 | 2.00 | 2.11 |
+| Positions, Q1 comparisons, penalties and form | 14 | 2.30 | 2.00 | 2.02 |
+| Form and telemetry | 718 | 2.96 | 1.90 | 1.69 |
+| Form and PCA telemetry | 112 | 2.83 | 1.80 | 1.74 |
+
+These are mean hits out of three on 18 training, four validation and 28 test races. Each seed uses the epoch with the lowest validation loss. The test races appeared in earlier experiments. The telemetry models show overfitting. Training losses approached zero while validation losses increased after the early minimum. The two-position model tracked the grid. Its small loss gap alone cannot establish underfitting. See the [experiment log](experiments.md) for run settings and local outputs.
+
+## Regularization and validation
+
+[The validation script](../ai/neural_network/тесты/validate_q1.py) uses the first 10, 14 and 18 races for training, each followed by four validation races. The three validation windows cover 12 distinct races. Each training window supplies its own imputation means, scales and PCA fit. The 95% variance threshold retained 54, 62 and 65 components. The last 28 races were reserved for the earlier comparison below.
+
+Each configuration ran with seeds 42–46, 30% dropout and early stopping on weighted validation loss. The two-position MLP uses grid and qualifying positions. The smaller PCA models use two hidden layers of 32 and 16 neurons. The decay runs use AdamW. The other MLPs use Adam.
+
+| Method | Podium picks out of 3 | Correct winner | Validation loss | Validation minus training loss |
+|---|---:|---:|---:|---:|
+| Grid | 2.083 | 25.0% | — | — |
+| Two positions | 2.083 | 25.0% | 0.985 | 0.026 |
+| Original PCA MLP | 1.333 | 15.0% | 1.397 | 0.300 |
+| Smaller PCA MLP | 0.983 | 13.3% | 1.436 | 0.207 |
+| Smaller PCA MLP, decay 0.001 | 0.983 | 13.3% | 1.436 | 0.207 |
+| Smaller PCA MLP, decay 0.01 | 0.983 | 13.3% | 1.436 | 0.206 |
+
+The two-position MLP picked the same three drivers as the grid in all 60 predictions and the same order in 58. No method matched the exact podium order. The smaller PCA network narrowed the average loss gap while validation loss rose and podium hits fell. Both decay settings gave the same aggregate hit rate as the smaller network with Adam. These validation scores guide model selection. The same four races in each window also determine the stopping epoch.
+
+## Full profiles and PCA
+
+[The comparison script](../ai/neural_network/тесты/compare_q1.py) trained both MLPs on 18 races (358 starts) and selected the lowest weighted cross-entropy on four validation races (80 starts). The test covers 28 races (553 starts). PCA fitted on the training profiles retained 95.03% of their variance in 65 components. Both models used the same seven context and missingness features. Each used five seeds (42–46), the same hidden layers, dropout, optimizer and early stopping.
+
+For each race, the script selects three distinct drivers in P1–P3 order. It maximizes the sum of the three position logits minus the corresponding outside-podium logits. The grid baseline takes the first three starters in grid order. The table averages the MLP scores across seeds on the same 28 races.
+
+| Method | Inputs | Correct winner | Podium picks out of 3 | Exact order | Test loss |
+|---|---:|---:|---:|---:|---:|
+| Grid | 1 | 64.29% | 2.107 | 14.29% | — |
+| Full MLP | 607 | 17.86% | 1.250 | 1.43% | 1.397 |
+| PCA MLP | 72 | 22.86% | 1.579 | 0.71% | 1.370 |
+
+PCA improved the mean number of correct picks by 0.329 per race. The grid led all three prediction metrics. The mean validation minus training loss at the selected epoch rose from 0.196 to 0.452 with PCA. The smaller test loss came with a wider generalization gap. The four validation races limit the precision of this comparison.
+
+The evaluation uses actual starters. The event registry includes withdrawals and drivers who did not start. A forecast at grid publication would require checking which withdrawals were known then. All 50 podium orders matched the event registry. Reloading the ten sets of weights reproduced the saved predictions and test losses.
 
 **Profile preprocessing.** [Notebook 02](../ai/preprocessing/notebooks/02_q1_profiles.ipynb) samples six car channels at 100 evenly spaced fractions of lap distance. This first experiment keeps 358 training, 80 validation and 553 test starts across 18, 4 and 28 races. Each row has 600 profile values and seven context and missingness features. Training rows supply the fill means and scales. Separate flags distinguish a missing Q1 time from missing telemetry. The notebook works on in-memory copies and leaves the exports and snapshots unchanged.
 
@@ -11,8 +81,6 @@
 **Exploratory PCA.** The [Q1 notebook](../ai/preprocessing/notebooks/01_q1_exploration.ipynb) uses six lap summaries and fits scaling and PCA on 351 profiles from the first 18 races. The next four races supply 79 validation profiles. The remaining 28 races supply 544 held-out profiles. Expanding the archive left the training and validation races unchanged. The first two components explain 76.5% of training variance. These descriptive results use the actual starter roster. Check late withdrawals against the forecast cutoff before evaluating predictions.
 
 **Earlier 28-race snapshot.** The previous held-out set had 118 profiles from six races. Differences between race means accounted for 95.7% of the variation in the two-component plane. After subtracting each race mean and fitting again, the first two components explained 55.4% of the remaining training variance. The podium groups overlapped in both views.
-
-**Project migration.** The event exports moved to `data/events/`, the initial Verstappen experiment to `data/archive/` and the scripts to `data/pipeline/`. Checksums of the four data collections matched before and after the move, covering 491 files excluding scripts. All 60 rows of the original Q1 inventory retained their values. Paths changed and `driver_id` was added. A subsequent English translation updated the explanatory text in the exports and generators. See the [pipeline guide](../data/README.md) for commands and output schemas.
 
 ## Weekend coverage
 
@@ -138,7 +206,7 @@ The exports cover 4,536 driver-session pairs with sample streams. Australia 2024
 - **Miami race timing.** OpenF1 has gaps in the lap list. For example, Verstappen's lap 1 is followed by lap 26. The samples in between remain in `outside_laps`. The completed lap count comes from the race classification.
 - **Belgian sprint.** The OpenF1 `pit` endpoint returned HTTP 404 for session `9934`. The flag `pit_events_available = false` means pit activity is unknown.
 - **Spanish FP3.** Missing or repeated UTC start times make the first lap windows unreliable for 19 drivers in session `9966`. The 68 ambiguous records remain in `excluded_lap_records`. They do not count towards the lap totals.
-- **Baku.** The OpenF1 qualifying lap list was unavailable. The [FIA timing procedure](../data/README.md#adding-another-event) supplies the 19 valid Q1 windows. The event lap count includes only those 19 qualifying laps. The flag `fia_finish_whole_second` distinguishes their estimated window boundaries.
+- **Baku.** The OpenF1 qualifying lap list was unavailable. The FIA timing data supplies the 19 valid Q1 windows. The event lap count includes only those 19 qualifying laps. The flag `fia_finish_whole_second` distinguishes their estimated window boundaries.
 - **Race results.** The labels use final classifications, including the disqualifications in China, Bahrain and Las Vegas. In Las Vegas, Verstappen, Russell and Antonelli receive 1, 2 and 3. Norris and Piastri remain starters with class 0.
 
 ### New circuits
@@ -147,12 +215,12 @@ The exports cover 4,536 driver-session pairs with sample streams. Australia 2024
 - **Australia 2024.** Sargeant withdrew after FP2. Albon appears in the FP2 roster with no classification or lap records. His samples remain in `outside_laps`. Sainz's FP1 timing feed skips laps 3 and 4 and contains conflicting times for laps 1, 2 and 5. The three ambiguous records remain in `excluded_lap_records`. The 18 windows for laps 6–23 retain their original numbers.
 - **Canada 2024.** Doohan replaced Ocon for FP1. Russell's best Q1 lap includes two brake readings of 104 and one throttle reading of 104 in those same two samples. The raw values are preserved.
 - **Great Britain 2024.** Gasly qualified but did not start. His session data and Sargeant's Australian practice data are in `non_starters`. Neither entry has a target. Hadjar, Colapinto, Bearman and Doohan appear in `fp1_only_drivers`.
-- **Pit-lane starts.** The grid feature uses the published position for Zhou in Australia, Bottas and Zhou in Canada and Pérez in Great Britain. The first lap has no recorded start for Zhou in Australia or Pérez in Great Britain. The assembler uses the race control start for those two windows and marks them `start_from_race_control`.
+- **Pit-lane starts.** The grid feature uses the published position for Zhou in Australia, Bottas and Zhou in Canada and Pérez in Great Britain. The first lap has no recorded start for Zhou in Australia or Pérez in Great Britain. Both windows use the race control start and carry the flag `start_from_race_control`.
 - **Italy 2024 and Japan 2025.** Antonelli in Monza and Hirakawa in Suzuka appear only in FP1 for these events. Each weekend contributes 20 race starters to the derived files. In Japan, Sainz qualified 12th and started 15th. Both positions are preserved.
 - **Spain, Hungary and Mexico 2024.** Each event contributes 20 official Q1 profiles. Albon, Gasly and Ocon started from the pit lane respectively. Their first race windows use the race control start. Albon has no FP2 classification or lap records in Mexico. His samples remain in `outside_laps`.
 - **Netherlands 2024.** The event is included in the dataset. OpenF1 reports zero qualifying laps for Albon after disqualification despite 18 timing records. Sargeant has no qualifying classification.
 - **2024 qualifying exclusions.** Zhou in Saudi Arabia and Sargeant in Imola had no official Q1 time. Hülkenberg and Magnussen in Monaco, Albon in the Netherlands and Gasly in Azerbaijan were disqualified from qualifying. Sargeant did not participate in qualifying in the Netherlands. These seven starters have null profiles.
-- **Austria 2024.** The FP1 location feed has no samples in 87 lap windows. The registry records the affected windows and the verifier checks the raw streams. The sprint remains pending.
+- **Austria 2024.** The FP1 location feed has no samples in 87 lap windows. The registry records the affected windows. The sprint remains pending.
 - **Brazil 2024.** Albon and Stroll did not start. Hülkenberg started and was disqualified. His target is zero and the 31 timing records remain in `excluded_lap_records`.
 - **Japan 2024.** Reversed timestamps for laps 1 and 2 after the red flag leave 36 ambiguous timing records outside the lap windows. The FP2 classification is missing for seven drivers.
 - **Qualifying restarts.** The first Q2 start closes the Q1 window. For example, race control recorded Q1, Q1, Q2, Q3 in Bahrain 2023 and Great Britain 2024, and Q1, Q2, Q2, Q3 in Japan 2025. Hungary 2024 recorded Q1, Q1, Q2, Q3, Q3.
@@ -162,12 +230,6 @@ The exports cover 4,536 driver-session pairs with sample streams. Australia 2024
 - **Pérez, 2024.** Race control deleted and later reinstated his 83.559 s Q1 time. The CSV marks `reinstated = 1`. He started the race and retired on lap 1 with zero completed laps. His target is 0 and his race samples are in `outside_laps`. The incomplete laps of Pérez, Bottas, Colapinto and Lawson remain in `excluded_lap_records`.
 - **Russell, 2024, and Antonelli, 2025.** Code 104 appeared in throttle or brake on their best Q1 laps, in one and four samples respectively. Both laps carry the `raw_control_over_100` flag. The original values are intact. Decide how to handle them before interpolation.
 - **Additional numbers, 2024.** The FP2, FP3 and race batches contained 283 car samples and 272 location records for numbers outside the corresponding session rosters. All measured channels were zero. These rows remain in `raw/` only.
-
-### Reproduce the checks
-
-Run `node data/pipeline/run.cjs check` from the project root to check derived outputs without writing files. Run `node data/pipeline/run.cjs all` to verify the event exports, regenerate derived files and test them. Both commands work offline. Full verification uses a separate process for each event.
-
-The [downloader](../data/pipeline/openf1/download.cjs) and [assembler](../data/pipeline/openf1/assemble.cjs) accept meeting keys. They run separately. Assembly overwrites the selected event's exports. Abu Dhabi 2023 has its own scripts.
 
 ## Research questions
 
@@ -203,7 +265,7 @@ Use `data/events/2023/abu_dhabi` for analysis. The original sample in `data/arch
 | Race | 9197 | 1,157 | 699,680 | 395,420 |
 | **Total** | | **2,625** | **2,123,827** | **1,006,742** |
 
-The verifier compared the full JSON with individual driver files and checked 2,123,827 car samples and 2,186,302 location records against downloads. The `outside_laps` arrays preserve 1,117,085 car samples, including periods of inactivity.
+The full JSON matched the individual driver files. The checks covered 2,123,827 car samples and 2,186,302 location records against downloads. The `outside_laps` arrays preserve 1,117,085 car samples, including periods of inactivity.
 
 - **Daniel Ricciardo, FP2, laps 1–4.** Neither stream has samples in the selected windows. Both arrays are empty. Samples after the red flag were kept outside lap 4.
 - **Lap boundaries.** The `window` and `flags` fields describe estimated boundaries and gaps. The `excluded_lap_records` array preserves timing records beyond the official lap count.
@@ -217,20 +279,4 @@ The `timing` object contains lap and sector times. The `compound` field identifi
 
 ## Next research steps
 
-1. Use the Q1 inventory. Selection already checks `segment === "Q1"` and `matches_official_best === true`. Keep Sargeant’s missing values and `q1_missing = 1`. The imputation strategy remains open.
-2. Test the method on Verstappen and Pérez. Integrate speed over time, normalize distance and compare the original curves with 50-, 100- and 200-point grids. Check brake and DRS codes, unusual throttle values and preservation of braking zones.
-3. Compare profiles with baseline features. Verstappen’s Abu Dhabi 2023 row includes grid and qualifying positions, Q1 time of 84.160 s and speeds from 66 to 331 km/h. A candidate profile uses 200 points × 6 channels = 1,200 values plus context. The resolution is provisional.
-4. Prevent leakage. Use only pre-start information. Assign `target` values 1–3 to podium finishers and 0 to all other starters. The Abu Dhabi 2023 reference order is VER, LEC, RUS. Exclude the current race data, final points and full-weekend summaries.
-5. Split whole events chronologically. Fit imputation, standardization and PCA on training events only. Compare the grid baseline with MLPs using context alone, engineered features, the full profile and PCA of the same profile. Measure winner accuracy, correct podium picks and exact P1–P3 order.
-
-Fifty races yield 50 winners and 150 podium labels. Three of the events took place at Yas Marina. Report the number of independent races alongside any evaluation metric.
-
-### Verify Abu Dhabi 2023 separately
-
-From the project root, run the local verifier without downloading data again.
-
-```powershell
-node --max-old-space-size=7000 .\data\pipeline\openf1\legacy2023\verify.cjs
-```
-
-Expect 100 driver-session pairs, 2,625 laps and four empty windows for car 3 in session 9191. The [splitter](../data/pipeline/openf1/legacy2023/split.cjs), [assembler](../data/pipeline/openf1/legacy2023/assemble.cjs) and [verifier](../data/pipeline/openf1/legacy2023/verify.cjs) are specific to this weekend.
+The next proposed comparison holds trainable parameter counts approximately constant across lap resolutions. The current series changes the input dimension and the size of the first layer together. See the [open questions](ailab_research_plan.md#follow-up-questions-for-later-approval) for capacity, PCA and representation studies. The current 50 races contain 150 podium labels. Keep the number of distinct races visible alongside each metric.

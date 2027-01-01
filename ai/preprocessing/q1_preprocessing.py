@@ -25,7 +25,10 @@ def distance_m(time, speed_kmh):
     return np.r_[0, steps.cumsum()]
 
 
-def resample(profile):
+def resample(profile, points=len(GRID)):
+    if not isinstance(points, int) or points < 2:
+        raise ValueError("A lap needs at least two distance points.")
+    grid = np.linspace(0, 1, points)
     car = pd.DataFrame(profile["telemetry"]).copy()
     time = car["t_s"].to_numpy()
     speed = car["speed"].to_numpy()
@@ -37,13 +40,13 @@ def resample(profile):
     distance += time[0] * speed[0] / 3.6
     total = distance[-1] + (duration - time[-1]) * speed[-1] / 3.6
     position = distance / total
-    previous = np.searchsorted(position, GRID, side="right") - 1
+    previous = np.searchsorted(position, grid, side="right") - 1
     previous = previous.clip(min=0)
 
     car["throttle"] = car["throttle"].clip(0, 100)
     car["brake_on"] = car["brake"] > 0
     car["drs_12_or_14"] = car["drs"].isin([12, 14])
-    continuous = [np.interp(GRID, position, car[name]) for name in CHANNELS[:3]]
+    continuous = [np.interp(grid, position, car[name]) for name in CHANNELS[:3]]
     states = car[CHANNELS[3:]].to_numpy(dtype=float)[previous].T
     return np.vstack(continuous + [states])
 
@@ -98,15 +101,15 @@ def split_races(starters, events_file, train_races=18):
     return split.reindex(meetings).set_axis(starters)
 
 
-def load_inputs(root):
+def load_inputs(root, points=len(GRID)):
     df, y, laps = load_starters(root / "data/derived")
 
-    columns = [f"{name}_{i:03d}" for name in CHANNELS for i in range(len(GRID))]
+    columns = [f"{name}_{i:03d}" for name in CHANNELS for i in range(points)]
     profiles = pd.DataFrame(np.nan, index=df.index, columns=columns)
     available = laps.dropna()
     if available.empty:
         raise ValueError("No Q1 profiles available.")
-    profiles.loc[available.index] = np.stack([resample(lap).ravel() for lap in available])
+    profiles.loc[available.index] = np.stack([resample(lap, points).ravel() for lap in available])
     if not np.isfinite(profiles.loc[available.index]).all().all():
         raise ValueError("Non-finite telemetry in a recorded profile.")
 
