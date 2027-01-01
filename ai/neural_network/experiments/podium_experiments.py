@@ -326,12 +326,14 @@ ARCHITECTURES = {"042": "individual", "043": "sets", "044": "single", "045": "mu
 OBJECTIVES = {"047": "binary", "048": "pair", "049": "list", "050": "combined"}
 
 
-def run_race_model(splits, seed, architecture, objective):
+def run_race_model(splits, seed, architecture, objective, *, pretrained=None):
     batches = {key: race_batch(X, y) for key, (X, y) in splits.items()}
     x, target, mask, _ = batches["train"]
     pos_weight = (mask.sum() - target.sum()) / target.sum()
     torch.manual_seed(seed)
     model = RaceScorer(x.size(-1), architecture)
+    if pretrained is not None:
+        model.transfer_grid(pretrained)
     optimizer = torch.optim.Adam(model.parameters(), lr=.001)
     shuffle = torch.Generator().manual_seed(seed)
 
@@ -574,6 +576,100 @@ def expanded_history(folder=ROOT / "data/derived/all_70"):
     return pd.DataFrame(rows).set_index("races")
 
 
+def historical_grids(folder=ROOT / "data/events/2022"):
+    """Pair official grid and result rows by car number within each 2022 race."""
+    meetings = (1124, 1125, 1108, 1109, 1110, 1111, 1112, 1126, 1113, 1114, 1115,
+                1116, 1117, 1118, 1119, 1120, 1133, 1134, 1135, 1136, 1137, 1138)
+    pit_starts = {1109: 24, 1115: 77, 1134: 10}
+    rows = []
+    for meeting in meetings:
+        tables = []
+        for kind in ("starting-grid", "race-result"):
+            table = json.loads((folder / f"{meeting}_{kind}.json").read_text(encoding="utf-8"))
+            if not table["url"].startswith(f"https://www.formula1.com/en/results/2022/races/{meeting}/"):
+                raise ValueError(f"Unexpected source for {meeting}.")
+            tables.append(table["rows"])
+        grid, results = tables
+        positions = {int(row[1]): int(row[0]) for row in grid}
+        if len(positions) != len(grid) or sorted(positions.values()) != list(range(1, len(grid) + 1)):
+            raise ValueError(f"Invalid grid for {meeting}.")
+        if meeting in pit_starts:
+            positions[pit_starts[meeting]] = len(grid) + 1
+        by_car = {int(row[1]): row for row in results}
+        if len(by_car) != len(results) or set(by_car) != set(positions) or len(by_car) != (19 if meeting == 1125 else 20):
+            raise ValueError(f"Grid and results disagree for {meeting}.")
+        if sorted(row[0] for row in results if row[0] in ("1", "2", "3")) != ["1", "2", "3"]:
+            raise ValueError(f"Invalid podium for {meeting}.")
+        for car, position in positions.items():
+            result = by_car[car]
+            if result[5] == "DNS":
+                if (meeting, car) != (1125, 22):
+                    raise ValueError("Unexpected non-starter.")
+                continue
+            if result[0] == "NC" and result[5] != "DNF":
+                raise ValueError(f"Unknown status for {meeting}/{car}.")
+            rows.append(dict(meeting_key=meeting, driver_id=car, grid_position=position,
+                             podium=int(result[0] in ("1", "2", "3")), dnf=int(result[5] == "DNF")))
+    records = pd.DataFrame(rows).set_index(["meeting_key", "driver_id"])
+    if not records.index.is_unique or len(records) != 438 or records.dnf.sum() != 72:
+        raise ValueError("Expected 438 starters and 72 retirements in 2022.")
+    return records
+
+
+def pretrain_grid(records, seed):
+    """Fit two heads on the same historical field representation."""
+    grid = records[["grid_position"]]
+    grid = (grid - grid.mean()) / grid.std(ddof=0)
+    x, podium, mask, rows = race_batch(grid, records.podium)
+    dnf = torch.as_tensor(records.dnf.to_numpy(copy=True))[rows].masked_fill(~mask, 0).float()
+    torch.manual_seed(seed)
+    model = RaceScorer(1, "sets")
+    retirement = torch.nn.Linear(32, 1)
+    optimizer = torch.optim.Adam([*model.parameters(), *retirement.parameters()], lr=.001)
+    shuffle = torch.Generator().manual_seed(seed)
+    for _ in range(RACE_EPOCHS):
+        for idx in torch.randperm(len(x), generator=shuffle).split(4):
+            optimizer.zero_grad()
+            valid = mask[idx]
+            h = model.encode(x[idx], valid)
+            rank = race_loss(model.head(h).squeeze(-1), podium[idx], valid, "pair")
+            binary = race_loss(retirement(h).squeeze(-1), dnf[idx], valid, "binary")
+            loss = (rank + binary) / 2
+            if not torch.isfinite(loss):
+                raise ValueError("Non-finite pretraining loss.")
+            loss.backward()
+            optimizer.step()
+    return model.eval()
+
+
+def pretraining_comparison():
+    records = historical_grids()
+    pretrained = {seed: pretrain_grid(records, seed) for seed in SEEDS}
+    numeric, flags, labels = driver_inputs()
+    full = DRIVER_VARIANTS["039"]
+    compact = [name for name in full if name not in ("brake_share_pp", "accel_m_s2")]
+    predictions, curves = [], []
+    for count in (10, 14, 18):
+        groups = split_races(labels.index, ROOT / "data/config/events.json", count)
+        keep = groups.ne("test")
+        splits, _ = prepare_splits(numeric.loc[keep], flags.loc[keep], labels.loc[keep], groups.loc[keep])
+        for split, (X, y) in splits.items():
+            for row in podium_picks(-X.grid_position, y):
+                predictions.append(dict(row, model="Grid", window=count, split=split))
+        for name, columns in (("048", full), ("053", full), ("054", compact), ("055", compact)):
+            data = {key: (X[columns], y) for key, (X, y) in splits.items()}
+            for seed in SEEDS:
+                source = pretrained[seed] if name in ("053", "055") else None
+                history, picks = run_race_model(data, seed, "sets", "pair", pretrained=source)
+                meta = dict(model=name, seed=seed, window=count)
+                predictions.extend(dict(row, **meta) for row in picks)
+                curves.append(history.assign(**meta, inputs=len(columns), parameters=history.attrs["parameters"],
+                                             selected=history.epoch.eq(RACE_EPOCHS)))
+    history = pd.concat(curves, ignore_index=True)
+    history["gap"] = history.Validation - history.Train
+    return pd.DataFrame(predictions), history
+
+
 def final_comparison():
     scores, _ = race_comparison(FINAL_CONFIG, include_test=True)
     reference, _ = phase_two_reference("026", include_test=True)
@@ -719,9 +815,28 @@ def main():
     mode.add_argument("--race-losses", action="store_true", help="Compare 043 with objectives 047–050.")
     mode.add_argument("--race-history", action="store_true", help="Run the training history study 051.")
     mode.add_argument("--expanded-history", action="store_true", help="Run test 052 on the 70-race snapshot.")
+    mode.add_argument("--pretraining", action="store_true", help="Compare historical grid pretraining in 053–055.")
     mode.add_argument("--race-final", action="store_true", help="Compare frozen 048 with 026 and the grid.")
     args = parser.parse_args()
     torch.set_num_threads(1)
+    if args.pretraining:
+        scores, history = pretraining_comparison()
+        summary = driver_summary(scores, history)
+        record_experiment(
+            "Tests 053–055 · Historical grid pretraining",
+            "Repeat 048 with 039 inputs. 053 pretrains on 2022 grids, 054 removes braking and acceleration "
+            "from 048, 055 pretrains with the same reduced inputs at fine-tuning. Shared Deep Sets encoder, "
+            "equal pairwise podium and binary DNF losses during pretraining, pairwise loss thereafter. "
+            "Adam 0.001, dropout 0.30, batches of four races, 40 epochs per stage, seeds 42–46. "
+            "Scale on each training set only. Train on the first 10/14/18 original races and evaluate "
+            "on the next four. Reused validation races. Changes against grid over 12 races per seed.",
+            summary,
+        )
+        val = scores.loc[scores.split.eq("validation")]
+        print(val.groupby(["window", "meeting_key", "model"]).hits.mean().unstack())
+        print("Paired changes against 048")
+        print(driver_changes(scores, "048"))
+        return
     if args.expanded_history:
         record_experiment(
             "Test 052 · Expanded training history",

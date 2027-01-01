@@ -142,15 +142,35 @@ The [final comparison](#final-comparison) reports all three methods on common ra
 
 Append completed runs to the [experiment log](experiments.md). Produce a comparison notebook after each five completed tests, continuing from the [Phase 2 findings](conclusions-and-observations/README.md). Keep local data, predictions, weights and plot outputs out of Git.
 
-## Proposed follow-up · Pretraining on historical starting grids
+## Pretraining on historical starting grids
+
+**Completed · tests 053–055.** The two pretrained networks matched the grid on mean hits across 12 validation races. The [comparison notebook](../ai/neural_network/experiments/tests_051_055.ipynb) also includes the training history studies.
+
+| Method | Mean hits | Seed SD | Exact trios | Net hits vs grid over 12 races |
+|---|---:|---:|---:|---:|
+| Grid | 2.083 | — | 16.7% | 0 |
+| 048 | 2.033 | 0.046 | 21.7% | −0.6 |
+| 053 | 2.083 | 0.000 | 16.7% | 0 |
+| 054 | 1.917 | 0.118 | 13.3% | −2.0 |
+| 055 | 2.083 | 0.000 | 16.7% | 0 |
+
+Test 055 reproduced every grid trio. Test 053 changed one of 60 trios. In the 2024 United States Grand Prix with seed 43 it picked Leclerc instead of Sainz. Both finished on the podium, so the change preserved two hits. Without pretraining, the two lap summaries gained 0.117 hits per race. With pretraining the gain was zero. These results do not support the proposed interaction.
+
+Run from the project root with the original 50-race inputs and the official 2022 tables below.
+
+```sh
+python ai/neural_network/experiments/podium_experiments.py --pretraining
+```
 
 **Hypothesis.** Pretraining Deep Sets on historical starting grids and race outcomes will improve podium predictions. In particular, Q1 braking and acceleration may help the pretrained model decide when to pick a driver starting outside the top three.
 
 Use the full official starting grid after penalties for each race. For example, if a driver starts fourth and finishes second, the input is fourth place in the context of the whole grid. The training labels are podium = 1 and retirement = 0. Use the final classification for podium membership and the recorded DNF status for retirement. Keep both outcomes out of the inputs.
 
-**Historical data.** This proposal requires a separate decision on archive expansion. Use only races before the first event in the current sample. Check the published grid, starter list, podium and retirement status for each event. Record the seasons, race count and exclusions before training. Apply the same rules for withdrawals and pit-lane starts across both samples.
+**Historical data.** The [2022 season](https://www.formula1.com/en/results/2022/races) contributed 438 starters across 22 races, 66 podium labels and 72 DNF labels. Count DNF in the result status even when the driver has a classified position. Exclude Schumacher's withdrawal and Tsunoda's DNS in Saudi Arabia. Assign the final grid slot to Zhou in Emilia Romagna, Bottas in Austria and Gasly in Japan, whose pit-lane starts are absent from the grid table. Other pit-lane starters keep their published position.
 
-**Training.** Pretrain the shared Deep Sets encoder on grid positions alone. Average the pairwise podium loss and the binary retirement loss with equal weights within each race. Transfer the encoder and podium scoring weights. Fine-tune on the current training races with the pairwise podium loss from 048. For the full model, add the remaining 039 inputs at fine-tuning and initialize their new weights to zero. Fit preprocessing separately on the training races at each stage.
+For each meeting, the local folder `data/events/2022/` contains `<meeting_key>_starting-grid.json` and `<meeting_key>_race-result.json`. Each object stores the official page URL in `url`, the table body as arrays of cell text in `rows` and the notes in `notes`. In each row the first two fields give position and car number. The sixth result field gives the status or time. Match car numbers within each event. The historical tables stay local.
+
+**Training.** Use Adam at 0.001, dropout of 0.30, batches of four races and 40 epochs for both stages. Pretrain the shared Deep Sets encoder on grid positions alone. Average the pairwise podium loss and the binary retirement loss with equal weights within each race. Transfer the encoder and podium scoring weights. Fine-tune on the current training races with the pairwise podium loss from 048. At fine-tuning, expand the grid input to the chosen feature set and initialize all new weights to zero. Fit preprocessing separately on the training races at each stage.
 
 | Test | Historical pretraining | Inputs during training on the current sample |
 |---|---|---|

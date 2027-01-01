@@ -4,6 +4,8 @@
 
 **Test 052** extended the training history to 60 races. On the same ten previously examined races, the model averaged 2.120 correct picks out of three and the grid averaged 2.200. See the [expanded history study](docs/phase-3-research-plan.md#expanded-training-history).
 
+**Tests 053–055** compared pretraining on 2022 grids with training from scratch. Both pretrained models matched the grid at 2.083 hits per race on 12 validation races. See the [results and local input requirements](docs/phase-3-research-plan.md#pretraining-on-historical-starting-grids).
+
 ## Phase 2 · MLP overfitting on qualifying telemetry
 
 **Phase 2 is complete.** Across 12 validation races, the starting grid averaged 2.083 correct podium picks out of three. The best multilayer perceptron (MLP) averaged 1.950 after PCA retained 80% of the training profile variance. Training covered only 10–18 races.

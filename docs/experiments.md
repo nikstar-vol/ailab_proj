@@ -243,3 +243,17 @@ races
 40        792        120 2.200  2.170       2.100    0.000       0.200     0.109    4.800   2.000 3.000 -1.000
 60       1188        180 2.200  2.050       2.120    0.045       0.220     0.099    4.600   2.000 2.800 -0.800
 ```
+
+## Tests 053–055 · Historical grid pretraining
+
+Repeat 048 with 039 inputs. 053 pretrains on 2022 grids, 054 removes braking and acceleration from 048, 055 pretrains with the same reduced inputs at fine-tuning. Shared Deep Sets encoder, equal pairwise podium and binary DNF losses during pretraining, pairwise loss thereafter. Adam 0.001, dropout 0.30, batches of four races, 40 epochs per stage, seeds 42–46. Scale on each training set only. Train on the first 10/14/18 original races and evaluate on the next four. Reused validation races. Changes against grid over 12 races per seed.
+
+```text
+       val_10  val_14  val_18  validation  seed_sd  exact_rate  train_18  inputs  parameters  loss_gap  changed  gained  lost    net
+model
+Grid    2.250   2.000   2.000       2.083      NaN       0.167     2.167     NaN         NaN       NaN      NaN     NaN   NaN    NaN
+048     1.950   2.000   2.150       2.033    0.046       0.217     2.189  12.000     753.000     0.042    7.600   4.200 4.800 -0.600
+053     2.250   2.000   2.000       2.083    0.000       0.167     2.156  12.000     753.000     0.044    0.200   0.200 0.200  0.000
+054     1.950   1.800   2.000       1.917    0.118       0.133     2.144  10.000     721.000     0.055    6.400   3.600 5.600 -2.000
+055     2.250   2.000   2.000       2.083    0.000       0.167     2.167  10.000     721.000     0.041    0.000   0.000 0.000  0.000
+```

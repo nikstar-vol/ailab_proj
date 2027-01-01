@@ -189,7 +189,7 @@ class RaceScorer(nn.Module):
             raise ValueError(f"Unknown architecture {architecture}")
         self.head = nn.Sequential(nn.Linear(head_width, 16), nn.ReLU(), nn.Dropout(.30), nn.Linear(16, 1))
 
-    def forward(self, inputs, mask):
+    def encode(self, inputs, mask):
         h = self.encoder(inputs)
         if self.architecture == "sets":
             pooled = h.masked_fill(~mask.unsqueeze(-1), 0).sum(1) / mask.sum(1, keepdim=True)
@@ -199,7 +199,21 @@ class RaceScorer(nn.Module):
             h = h + context
         elif self.architecture == "transformer":
             h = self.block(h, src_key_padding_mask=~mask)
-        return self.head(h).squeeze(-1).masked_fill(~mask, 0)
+        return h
+
+    def forward(self, inputs, mask):
+        return self.head(self.encode(inputs, mask)).squeeze(-1).masked_fill(~mask, 0)
+
+    @torch.no_grad()
+    def transfer_grid(self, source):
+        """Preserve the grid score when adding the remaining driver inputs."""
+        if self.architecture != "sets" or source.architecture != "sets" or source.encoder[0].in_features != 1:
+            raise ValueError("Expected a grid-only Deep Sets source.")
+        layer = self.encoder[0]
+        layer.weight.zero_()
+        layer.weight[:, :1].copy_(source.encoder[0].weight)
+        layer.bias.copy_(source.encoder[0].bias)
+        self.head.load_state_dict(source.head.state_dict())
 
 
 def race_batch(X, y):
