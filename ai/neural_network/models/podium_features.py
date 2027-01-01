@@ -17,6 +17,19 @@ ENGINEERED = POSITIONS + [
     "q1_missing", "teammate_missing", "history_missing",
 ] + FORM
 
+START_FEATURES = POSITIONS + ["grid_penalty", "back_of_grid", "q1_missing", "teammate_missing", "profile_missing"]
+GAPS = ["q1_delta", "third_delta", "teammate_delta"]
+RELATIVE_GAPS = [name + "_pct" for name in GAPS]
+LAP_SUMMARIES = ["brake_share_pp", "accel_m_s2"]
+RECENT_FORM = FORM + ["team_podium_rate", "team_dnf_rate", "history_missing", "team_history_missing"]
+DRIVER_VARIANTS = {
+    "037": START_FEATURES + GAPS,
+    "038": START_FEATURES + RELATIVE_GAPS,
+    "039": START_FEATURES + GAPS + LAP_SUMMARIES,
+    "040": START_FEATURES + GAPS + RECENT_FORM,
+    "041": START_FEATURES + RELATIVE_GAPS + LAP_SUMMARIES + RECENT_FORM,
+}
+
 
 def race_records(root):
     events = json.loads((root / "data/config/events.json").read_text(encoding="utf-8"))
@@ -52,14 +65,18 @@ def previous_five(values):
     return values.shift(1).rolling(5, min_periods=1).mean()
 
 
-def form_features(records):
+def form_features(records, *, team_rates=False):
     # Shift once per driver start and once per team weekend, before joining either teammate.
     driver = records.groupby(level="driver_id")[["finish", "podium", "dnf"]].transform(previous_five)
     driver.columns = FORM[:3]
-    team = records.groupby(["meeting_key", "team"], sort=False)["finish"].mean()
+    columns = ["finish", "podium", "dnf"] if team_rates else ["finish"]
+    team = records.groupby(["meeting_key", "team"], sort=False)[columns].mean()
     prior = team.groupby(level="team", sort=False).transform(previous_five)
     keys = pd.MultiIndex.from_arrays([records.index.get_level_values("meeting_key"), records["team"]])
-    driver["team_avg_finish"] = prior.reindex(keys).to_numpy()
+    driver["team_avg_finish"] = prior["finish"].reindex(keys).to_numpy()
+    if team_rates:
+        for key in ("podium", "dnf"):
+            driver[f"team_{key}_rate"] = prior[key].reindex(keys).to_numpy()
     return driver
 
 
@@ -79,17 +96,30 @@ def race_features(numeric, records):
     return pd.concat([data, relative], axis=1)
 
 
-def podium_tables(root=ROOT, *, points=len(GRID)):
+def podium_tables(root=ROOT, *, points=len(GRID), team_rates=False):
     numeric, flags, target = load_inputs(root, points)
     records = race_records(root)
     if set(records.index) != set(target.index) or not records.podium.reindex(target.index).eq(target.gt(0)).all():
         raise ValueError("Starter keys or podium labels disagree with the overview files.")
-    form = form_features(records).reindex(target.index)
+    form = form_features(records, team_rates=team_rates).reindex(target.index)
     race = race_features(numeric, records.loc[target.index])
     flags["teammate_missing"] = race.teammate_delta.isna().astype(int)
     flags["history_missing"] = form.driver_podium_rate.isna().astype(int)
     numeric = pd.concat([numeric, form, race], axis=1)
     return numeric, flags, target.gt(0).astype(int)
+
+
+def lap_summaries(numeric):
+    """Deviations from the field median at the same meeting."""
+    lap = numeric["q1_s"]
+    # The profile is sampled in distance. Divide summed positive speed changes by lap time.
+    speed = numeric.filter(regex=r"^speed_\d+$")
+    gain = speed.diff(axis=1).clip(lower=0).sum(axis=1, min_count=1)
+    braking = numeric.filter(regex=r"^brake_on_\d+$").mean(axis=1)
+    summaries = pd.DataFrame(index=numeric.index)
+    for key, values in [("brake_share_pp", 100 * braking), ("accel_m_s2", gain / 3.6 / lap)]:
+        summaries[key] = values - values.groupby(level="meeting_key").transform("median")
+    return summaries
 
 
 def compact_inputs(root=ROOT):
@@ -100,13 +130,43 @@ def compact_inputs(root=ROOT):
     if lap.dropna().le(0).any() or numeric.grid_position.isna().any():
         raise ValueError("Expected positive Q1 times and complete grid positions.")
     numeric["gap_pct"] = 100 * numeric.q1_delta / fastest
-    # The profile is sampled in distance. Divide summed positive speed changes by lap time.
-    speed = numeric.filter(regex=r"^speed_\d+$")
-    gain = speed.diff(axis=1).clip(lower=0).sum(axis=1, min_count=1)
-    braking = numeric.filter(regex=r"^brake_on_\d+$").mean(axis=1)
-    for key, values in [("brake_share_pp", 100 * braking), ("accel_m_s2", gain / 3.6 / lap)]:
-        numeric[key] = values - values.groupby(level="meeting_key").transform("median")
-    columns = CONTEXT + ["gap_pct", "teammate_delta", "team_avg_finish", "brake_share_pp", "accel_m_s2"]
+    numeric[LAP_SUMMARIES] = lap_summaries(numeric)
+    columns = CONTEXT + ["gap_pct", "teammate_delta", "team_avg_finish"] + LAP_SUMMARIES
+    return numeric[columns], flags, labels
+
+
+def driver_inputs(root=ROOT, *, folder=None):
+    """Build the five driver feature sets or the fixed 039 inputs from the expanded inventory."""
+    if folder is None:
+        numeric, flags, labels = podium_tables(root, team_rates=True)
+    else:
+        numeric, flags, target = load_inputs(root, folder=folder)
+        inventory = pd.read_csv(folder / "q1.csv").set_index(KEYS)
+        penalties = json.loads(Path(__file__).with_name("grid_penalties.json").read_text(encoding="utf-8"))
+        drops = [penalties[str(k)].get(code, 0) for k, code in zip(inventory.index.get_level_values(0), inventory.code)]
+        records = inventory[["team"]].copy()
+        records["grid_penalty"] = [0 if value == "back" else value for value in drops]
+        records["back_of_grid"] = [int(value == "back") for value in drops]
+        numeric = pd.concat([numeric, race_features(numeric, records)], axis=1)
+        flags["teammate_missing"] = numeric.teammate_delta.isna().astype(int)
+        labels = target.gt(0).astype(int)
+    lap = numeric.q1_s
+    field = lap.groupby(level="meeting_key")
+    grid = numeric.grid_position
+    if (field.count().lt(3).any() or lap.dropna().le(0).any() or not np.isfinite(grid).all()
+            or grid.le(0).any() or grid.groupby(level="meeting_key").nunique().ne(field.size()).any()):
+        raise ValueError("Expected complete grids and at least three valid positive Q1 times per race.")
+    # Ties occupy separate slots. Faster starters have a negative gap to third.
+    numeric["third_delta"] = lap - field.transform(lambda times: times.nsmallest(3).iloc[-1])
+    fastest = field.transform("min")
+    numeric[RELATIVE_GAPS] = numeric[GAPS].div(fastest, axis=0) * 100
+    numeric[LAP_SUMMARIES] = lap_summaries(numeric)
+    flags["back_of_grid"] = numeric.back_of_grid
+    if folder is not None:
+        return numeric[CONTEXT + ["grid_penalty"] + GAPS + LAP_SUMMARIES], flags, labels
+    flags["team_history_missing"] = numeric.team_podium_rate.isna().astype(int)
+    columns = CONTEXT + ["grid_penalty"] + GAPS + RELATIVE_GAPS + LAP_SUMMARIES
+    columns += [key for key in RECENT_FORM if key not in flags]
     return numeric[columns], flags, labels
 
 

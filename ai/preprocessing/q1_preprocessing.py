@@ -101,8 +101,8 @@ def split_races(starters, events_file, train_races=18):
     return split.reindex(meetings).set_axis(starters)
 
 
-def load_inputs(root, points=len(GRID)):
-    df, y, laps = load_starters(root / "data/derived")
+def load_inputs(root, points=len(GRID), *, folder=None):
+    df, y, laps = load_starters(root / "data/derived" if folder is None else folder)
 
     columns = [f"{name}_{i:03d}" for name in CHANNELS for i in range(points)]
     profiles = pd.DataFrame(np.nan, index=df.index, columns=columns)

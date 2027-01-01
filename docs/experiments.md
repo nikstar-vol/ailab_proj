@@ -154,3 +154,92 @@ model
 Grid     2.250   2.000   2.000       2.083      NaN     2.167     2.107     NaN         NaN           NaN      NaN
 036      1.450   1.500   1.750       1.567    0.109     2.944     1.757 618.000  199906.000         0.181    1.798
 ```
+
+## Tests 037–041 · Driver features
+
+037 uses grid and qualifying positions, penalties, missing flags and signed Q1 gaps to fastest, third and teammate in seconds. 038 replaces gaps with percent of fastest. 039 adds field-median deviations in braking share (pp) and positive speed gain per lap second (m/s²) to 037. 040 adds mean finish, podium and DNF rates over five earlier driver starts and team weekends to 037. 041 combines 038 with both blocks. Training-only mean imputation and scaling, binary flags unchanged. MLP 32/16, dropout 0.30, Adam 0.001, four races per batch, seeds 42–46. Fixed 40 epochs, weighted BCE (training negatives per positive), averaged by race. Four races after 10/14/18 score hits out of three. SD across five 12-race means. Gap = validation minus training loss. Exact rate ignores order. Changes and gains/losses against the grid are totals over 12 races averaged across seeds. Actual starters. Last 28 excluded.
+
+```text
+       val_10  val_14  val_18  validation  seed_sd  exact_rate  train_18  inputs  parameters  loss_gap  changed  gained  lost    net
+model
+Grid    2.250   2.000   2.000       2.083      NaN       0.167     2.167     NaN         NaN       NaN      NaN     NaN   NaN    NaN
+037     2.000   2.000   2.000       2.000    0.000       0.167     2.167  10.000     897.000     0.250    4.600   2.400 3.400 -1.000
+038     1.950   1.950   2.000       1.967    0.075       0.150     2.167  10.000     897.000     0.226    5.200   2.800 4.200 -1.400
+039     1.950   1.950   2.100       2.000    0.102       0.183     2.200  12.000     961.000     0.217    6.800   3.800 4.800 -1.000
+040     1.450   1.850   2.000       1.767    0.070       0.033     2.100  18.000    1153.000     0.105    7.800   3.600 7.400 -3.800
+041     1.500   1.900   2.150       1.850    0.070       0.083     2.133  20.000    1217.000     0.075    8.800   5.000 7.800 -2.800
+```
+
+## Tests 042–046 · Race architectures
+
+042 individual 16/16 control, 043 Deep Sets with masked mean and nonlinear head, 044/045 residual attention with 1/4 heads, 046 one Transformer block with four heads and 32 feed-forward units. Weighted BCE with training negatives per positive. Features 039 on actual starters, training-only mean imputation and scaling, flags unchanged. Width 16, ReLU, dropout 0.30, Adam 0.001, four whole races per batch, 40 fixed epochs, seeds 42–46. Mean loss by race. Validate on four races after 10/14/18, exclude races 23–50. Hits out of three, exact unordered rate, seed SD of 12-race means, validation minus training loss. Changed trios and individual hits gained/lost versus grid per 12 races, averaged over seeds. Select by mean hits, then windows beating grid, then fewer parameters. Reused validation races. Selected 043.
+
+```text
+       val_10  val_14  val_18  validation  seed_sd  exact_rate  train_18  inputs  parameters  loss_gap  changed  gained  lost    net
+model
+Grid    2.250   2.000   2.000       2.083      NaN       0.167     2.167     NaN         NaN       NaN      NaN     NaN   NaN    NaN
+042     1.850   2.000   2.100       1.983    0.070       0.150     2.211  12.000     497.000     0.036    6.800   3.800 5.000 -1.200
+043     1.950   2.000   2.100       2.017    0.070       0.200     2.200  12.000     753.000     0.112    7.400   4.000 4.800 -0.800
+044     1.900   1.950   2.100       1.983    0.109       0.167     2.189  12.000    1585.000     0.326    6.600   3.600 4.800 -1.200
+045     1.900   1.950   2.100       1.983    0.091       0.167     2.211  12.000    1585.000     0.611    7.200   4.000 5.200 -1.200
+046     1.800   2.000   2.000       1.933    0.070       0.083     2.233  12.000    2721.000     0.122    7.400   3.200 5.000 -1.800
+```
+
+## Tests 047–050 · Deep Sets objectives
+
+Repeat 043 weighted BCE, 047 unweighted BCE, 048 pairwise logistic, 049 listwise cross-entropy with uniform podium mass, 050 equal parts 047 and 048. Loss gaps have different scales. Features 039 on actual starters, training-only mean imputation and scaling, flags unchanged. Width 16, ReLU, dropout 0.30, Adam 0.001, four whole races per batch, 40 fixed epochs, seeds 42–46. Mean loss by race. Validate on four races after 10/14/18, exclude races 23–50. Hits out of three, exact unordered rate, seed SD of 12-race means, validation minus training loss. Changed trios and individual hits gained/lost versus grid per 12 races, averaged over seeds. Select by mean hits, then windows beating grid, then fewer parameters. Reused validation races. Selected 048.
+
+```text
+       val_10  val_14  val_18  validation  seed_sd  exact_rate  train_18  inputs  parameters  loss_gap  changed  gained  lost    net
+model
+Grid    2.250   2.000   2.000       2.083      NaN       0.167     2.167     NaN         NaN       NaN      NaN     NaN   NaN    NaN
+043     1.950   2.000   2.100       2.017    0.070       0.200     2.200  12.000     753.000     0.112    7.400   4.000 4.800 -0.800
+047     1.850   1.950   2.100       1.967    0.095       0.167     2.133  12.000     753.000     0.028    6.800   3.200 4.600 -1.400
+048     1.950   2.000   2.150       2.033    0.046       0.217     2.189  12.000     753.000     0.042    7.600   4.200 4.800 -0.600
+049     1.950   2.000   2.100       2.017    0.070       0.183     2.200  12.000     753.000     0.150    6.800   3.600 4.400 -0.800
+050     1.950   2.000   2.050       2.000    0.059       0.183     2.167  12.000     753.000     0.037    7.200   3.800 4.800 -1.000
+```
+
+## Test 051 · Training history
+
+Frozen 048, features 039, Deep Sets 16/16, pairwise logistic loss by race. Last 6/9/12/15/18 races through race 18. Refit imputation and scaling within each subset. Adam 0.001, dropout 0.30, batches of four races, 40 epochs, seeds 42–46. Hits and seed SD on races 19–22, net hits versus grid over four races. Actual starters. Older seasons, circuit mix and optimizer step counts also vary. No epoch or subset selection.
+
+```text
+       starts  positives  grid  train  validation  seed_sd  loss_gap    net
+races
+6         119         18 2.000  1.800       1.850    0.224     0.002 -0.600
+9         179         27 2.000  2.089       2.050    0.112    -0.001  0.200
+12        239         36 2.000  2.217       2.050    0.112    -0.001  0.200
+15        298         45 2.000  2.173       2.100    0.137    -0.017  0.400
+18        358         54 2.000  2.189       2.150    0.137    -0.018  0.600
+```
+
+## Phase 3 · Frozen comparison
+
+048 uses 039 features and Deep Sets 16/16 with pairwise logistic loss, four races per batch, 40 fixed epochs. Repeat 026 with training-only 80% profile PCA and 32/16 MLP, batch 32, minimum weighted validation loss over 100 epochs. Both use training-only preprocessing, Adam 0.001, dropout 0.30 and seeds 42–46. Validation on four races after 10/14/18. Retrospective races 23–50 use models trained on 1–18. Mean hits, SD across seed means, exact unordered rate, changed trios and individual gains/losses per split averaged over seeds. Actual starters, reused races and different training schedules limit interpretation.
+
+```text
+                     hits  seed_sd  exact_rate  changed  gained  lost    net
+              model
+validation_12 026   1.950    0.126       0.133    8.800   4.600 6.200 -1.600
+              048   2.033    0.046       0.217    7.600   4.200 4.800 -0.600
+              Grid  2.083      NaN       0.167      NaN     NaN   NaN    NaN
+retro_28      026   2.043    0.077       0.257   13.200   6.000 7.800 -1.800
+              048   2.107    0.044       0.250   11.400   5.800 5.800  0.000
+              Grid  2.107      NaN       0.286      NaN     NaN   NaN    NaN
+```
+
+## Test 052 · Expanded training history
+
+Frozen 048 with features 039, Deep Sets 16/16, pairwise logistic loss, Adam 0.001, dropout 0.30, four races per batch, 40 fixed epochs and seeds 42–46. Train on the last 20/25/30/35/40/60 races through race 60. Fit means and scales on each training subset. Evaluate on the same ten previously examined races 61–70. Mean hits out of three, exact unordered rate, seed SD, validation minus training loss and changes against grid averaged over seeds. Season mix and optimizer steps also vary.
+
+```text
+       starts  positives  grid  train  validation  seed_sd  exact_rate  loss_gap  changed  gained  lost    net
+races
+20        394         60 2.200  2.110       2.100    0.071       0.220     0.141    6.000   2.200 3.200 -1.000
+25        494         75 2.200  2.136       2.100    0.071       0.220     0.156    5.800   2.200 3.200 -1.000
+30        593         90 2.200  2.120       2.120    0.045       0.220     0.120    4.600   2.200 3.000 -0.800
+35        693        105 2.200  2.137       2.100    0.000       0.200     0.129    4.800   2.000 3.000 -1.000
+40        792        120 2.200  2.170       2.100    0.000       0.200     0.109    4.800   2.000 3.000 -1.000
+60       1188        180 2.200  2.050       2.120    0.045       0.220     0.099    4.600   2.000 2.800 -0.800
+```

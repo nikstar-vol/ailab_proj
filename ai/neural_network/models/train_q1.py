@@ -74,8 +74,9 @@ def build_model(n_inputs, config=Hyperparameters(), num_classes=NUM_CLASSES):
 def to_tensors(X, y):
     if not X.index.equals(y.index) or "target" in X.columns:
         raise ValueError("Keep the target separate and in the same order as the inputs.")
-    inputs = torch.tensor(X.to_numpy(), dtype=torch.float32)
-    labels = torch.tensor(y.to_numpy(), dtype=torch.long)
+    # Reversing a pandas view can give NumPy negative strides, unsupported by PyTorch.
+    inputs = torch.as_tensor(X.to_numpy(copy=True), dtype=torch.float32)
+    labels = torch.as_tensor(y.to_numpy(copy=True), dtype=torch.long)
     return inputs, labels
 
 
@@ -166,6 +167,71 @@ def podium_hits(X_val, y_val, logits):
         grid_hits = race.nsmallest(3, "grid")["podium"].sum()
         hits.append((meeting, mlp_hits, grid_hits))
     return pd.DataFrame(hits, columns=["Race", "MLP hits", "Grid hits"]).set_index("Race")
+
+
+class RaceScorer(nn.Module):
+    """One logit per starter, independent of the order of the rows."""
+
+    def __init__(self, inputs, architecture):
+        super().__init__()
+        width = 32 if architecture == "driver" else 16
+        self.encoder = nn.Sequential(nn.Linear(inputs, width), nn.ReLU(), nn.Dropout(.30))
+        self.architecture = architecture
+        head_width = width
+        if architecture == "sets":
+            head_width *= 2
+        elif architecture in ("single", "multi"):
+            heads = 1 if architecture == "single" else 4
+            self.attention = nn.MultiheadAttention(width, heads, batch_first=True)
+        elif architecture == "transformer":
+            self.block = nn.TransformerEncoderLayer(width, 4, 32, dropout=.30, batch_first=True)
+        elif architecture not in ("driver", "individual"):
+            raise ValueError(f"Unknown architecture {architecture}")
+        self.head = nn.Sequential(nn.Linear(head_width, 16), nn.ReLU(), nn.Dropout(.30), nn.Linear(16, 1))
+
+    def forward(self, inputs, mask):
+        h = self.encoder(inputs)
+        if self.architecture == "sets":
+            pooled = h.masked_fill(~mask.unsqueeze(-1), 0).sum(1) / mask.sum(1, keepdim=True)
+            h = torch.cat([h, pooled.unsqueeze(1).expand_as(h)], dim=-1)
+        elif self.architecture in ("single", "multi"):
+            context, _ = self.attention(h, h, h, key_padding_mask=~mask, need_weights=False)
+            h = h + context
+        elif self.architecture == "transformer":
+            h = self.block(h, src_key_padding_mask=~mask)
+        return self.head(h).squeeze(-1).masked_fill(~mask, 0)
+
+
+def race_batch(X, y):
+    """Pack whole events and retain the row indices for restoring starter order."""
+    inputs, labels = to_tensors(X, y)
+    if not X.index.is_unique or not y.isin([0, 1]).all() or not torch.isfinite(inputs).all():
+        raise ValueError("Expected unique starters, binary targets and finite race inputs.")
+    groups = X.groupby(level="meeting_key", sort=False).indices.values()
+    rows = nn.utils.rnn.pad_sequence([torch.as_tensor(g) for g in groups], batch_first=True, padding_value=-1)
+    mask = rows.ge(0)
+    target = labels[rows].masked_fill(~mask, 0).float()
+    if not target.sum(1).eq(3).all() or mask.sum(1).min() <= 3:
+        raise ValueError("Expected three podium finishers and at least one other starter per race.")
+    return inputs[rows].masked_fill(~mask.unsqueeze(-1), 0), target, mask, rows
+
+
+def race_loss(scores, target, mask, objective, pos_weight=None):
+    """Average comparisons within each race, then give every race equal weight."""
+    if objective == "pair":
+        pairs = (mask & target.bool()).unsqueeze(2) & (mask & ~target.bool()).unsqueeze(1)
+        costs = nn.functional.softplus(scores.unsqueeze(1) - scores.unsqueeze(2))
+        return ((costs * pairs).sum((1, 2)) / pairs.sum((1, 2))).mean()
+    if objective == "list":
+        log_p = scores.masked_fill(~mask, -torch.inf).log_softmax(1)
+        return -(log_p.masked_fill(~mask, 0) * target).sum(1).mean() / 3
+    if objective == "combined":
+        return .5 * (race_loss(scores, target, mask, "binary") + race_loss(scores, target, mask, "pair"))
+    if objective not in ("binary", "weighted") or (objective == "weighted" and pos_weight is None):
+        raise ValueError("Expected a known objective and training weights for weighted BCE.")
+    weight = pos_weight if objective == "weighted" else None
+    costs = nn.functional.binary_cross_entropy_with_logits(scores, target, pos_weight=weight, reduction="none")
+    return ((costs * mask).sum(1) / mask.sum(1)).mean()
 
 
 def main():

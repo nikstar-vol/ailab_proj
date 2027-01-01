@@ -1,6 +1,8 @@
 # Predicting the Formula 1 podium
 
-**Phase 3 is planned.** Can a model improve on the starting grid by comparing all starters in the same race? The [Phase 3 research plan](docs/phase-3-research-plan.md) covers driver features, race-level models, ranking losses, training sample size and final evaluation. The first proposed experiment is test 037.
+**Phase 3 is complete.** The selected Deep Sets model trailed the starting grid on 12 validation races and tied it on 28 previously examined races. See the [final comparison and commands for tests 037–051](docs/phase-3-research-plan.md) for the feature, architecture, ranking and training history studies.
+
+**Test 052** extended the training history to 60 races. On the same ten previously examined races, the model averaged 2.120 correct picks out of three and the grid averaged 2.200. See the [expanded history study](docs/phase-3-research-plan.md#expanded-training-history).
 
 ## Phase 2 · MLP overfitting on qualifying telemetry
 
@@ -29,7 +31,7 @@ Phase 2 reads a fixed local sample. Training requires `features.csv`, `targets.c
 
 ## Current status
 
-The local dataset covers **50 Grands Prix** and 28 drivers. Each row represents one driver who started a race. Of 991 starts, 975 have an official Q1 time and 974 have usable telemetry. George Russell's Miami 2025 lap has a valid time but the car feed contains only zeros.
+The original sample covers **50 Grands Prix** and 28 drivers. Each row represents one driver who started a race. Of 991 starts, 975 have an official Q1 time and 974 have usable telemetry. George Russell's Miami 2025 lap has a valid time but the car feed contains only zeros.
 
 | Season | Grands Prix | Starts | Best Q1 laps with telemetry |
 |---|---:|---:|---:|

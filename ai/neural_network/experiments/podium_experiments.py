@@ -17,9 +17,11 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from ai.neural_network.models.podium_features import (
-    ENGINEERED, POSITIONS, compact_inputs, podium_inputs, podium_tables, teammate_inputs,
+    DRIVER_VARIANTS, ENGINEERED, POSITIONS, compact_inputs, driver_inputs, podium_inputs,
+    podium_tables, teammate_inputs,
 )
 from ai.neural_network.models.train_q1 import Hyperparameters, Q1Trainer, build_model, record_experiment, to_tensors, weighted_loss
+from ai.neural_network.models.train_q1 import RaceScorer, race_batch, race_loss
 from ai.neural_network.experiments.compare_q1 import compress_profiles
 from ai.preprocessing.q1_preprocessing import CONTEXT, FLAGS, ROOT, prepare_splits, split_races
 
@@ -319,10 +321,64 @@ def profile_comparison(*, project, architectures=CAPACITY):
     return pd.DataFrame(predictions), history, pd.DataFrame(distances), planes
 
 
-def compact_window(tables, count, variants, *, include_test=False):
+RACE_EPOCHS = 40
+ARCHITECTURES = {"042": "individual", "043": "sets", "044": "single", "045": "multi", "046": "transformer"}
+OBJECTIVES = {"047": "binary", "048": "pair", "049": "list", "050": "combined"}
+
+
+def run_race_model(splits, seed, architecture, objective):
+    batches = {key: race_batch(X, y) for key, (X, y) in splits.items()}
+    x, target, mask, _ = batches["train"]
+    pos_weight = (mask.sum() - target.sum()) / target.sum()
+    torch.manual_seed(seed)
+    model = RaceScorer(x.size(-1), architecture)
+    optimizer = torch.optim.Adam(model.parameters(), lr=.001)
+    shuffle = torch.Generator().manual_seed(seed)
+
+    def step(batch):
+        inputs, labels, valid, _ = batch
+        scores = model(inputs, valid)
+        return scores, race_loss(scores, labels, valid, objective, pos_weight)
+
+    losses = []
+    for epoch in range(1, RACE_EPOCHS + 1):
+        model.train()
+        for indices in torch.randperm(len(x), generator=shuffle).split(4):
+            optimizer.zero_grad()
+            _, loss = step((x[indices], target[indices], mask[indices], None))
+            loss.backward()
+            optimizer.step()
+        model.eval()
+        with torch.no_grad():
+            losses.append([step(batches[k])[1].item() for k in ("train", "validation")])
+    if not np.isfinite(losses).all():
+        raise ValueError("Non-finite race loss.")
+    history = pd.DataFrame(losses, columns=["Train", "Validation"])
+    history["epoch"] = history.index + 1
+    history.attrs["parameters"] = sum(p.numel() for p in model.parameters())
+    predictions = []
+    with torch.no_grad():
+        for name, (X, y) in splits.items():
+            _, _, valid, rows = batches[name]
+            logits = model(batches[name][0], valid)
+            scores = pd.Series(logits[valid].numpy(), index=X.index[rows[valid].numpy()]).reindex(y.index)
+            # Explicit grid order makes a tie independent of input row order.
+            order = X.grid_position.sort_values(kind="stable").index
+            for row in podium_picks(scores.loc[order], y.loc[order]):
+                predictions.append(dict(row, split=name, best_epoch=RACE_EPOCHS))
+    return history, predictions
+
+
+def compact_window(tables, count, variants, *, include_test=False, curves=None, models=None, history_size=None):
     numeric, flags, labels = tables
-    groups = split_races(labels.index, ROOT / "data/config/events.json", count)
+    events = ROOT / "data/config/events.json"
+    groups = split_races(labels.index, events, count)
     rows = groups.ne("test") if not include_test else groups.notna()
+    if history_size is not None:
+        if not 0 < history_size <= count:
+            raise ValueError("Training history must fit inside the training window.")
+        dates = pd.read_json(events).set_index("meeting_key").dates.str[-1].sort_values()
+        rows &= ~labels.index.get_level_values("meeting_key").isin(dates.index[:count - history_size])
     splits, _ = prepare_splits(numeric.loc[rows], flags.loc[rows], labels.loc[rows], groups.loc[rows])
     records = []
     for split, (X, y) in splits.items():
@@ -331,11 +387,210 @@ def compact_window(tables, count, variants, *, include_test=False):
     for name, extra in variants.items():
         columns = ["grid_position", *extra]
         data = {key: (X[columns], y) for key, (X, y) in splits.items()}
-        print(f"Train {count} races · {name} · {', '.join(columns)}", flush=True)
+        print(f"Train {history_size or count} races · {name} · {', '.join(columns)}", flush=True)
         for seed in SEEDS:
-            _, predictions = run_model(data, seed)
+            if models is None:
+                history, predictions = run_model(data, seed)
+            else:
+                history, predictions = run_race_model(data, seed, *models[name])
+            if curves is not None:
+                curves.append(history.assign(model=name, seed=seed, window=count, inputs=len(columns),
+                                             parameters=history.attrs["parameters"],
+                                             selected=history.epoch.eq(predictions[0]["best_epoch"])))
             records.extend(dict(row, model=name, seed=seed) for row in predictions)
     return pd.DataFrame(records).assign(train_races=count)
+
+
+def race_comparison(configs, *, windows=(10, 14, 18), include_test=False, history_size=None, tables=None):
+    if tables is None:
+        tables = driver_inputs()
+    variants = {name: DRIVER_VARIANTS[features][1:] for name, (features, _, _) in configs.items()}
+    models = {name: (architecture, loss) for name, (_, architecture, loss) in configs.items()}
+    curves = []
+    results = [compact_window(tables, n, variants, include_test=include_test and n == 18,
+                              curves=curves, models=models, history_size=history_size) for n in windows]
+    scores = pd.concat(results, ignore_index=True).rename(columns={"train_races": "window"})
+    history = pd.concat(curves, ignore_index=True)
+    history["gap"] = history.Validation - history.Train
+    return scores, history
+
+
+def driver_comparison(*, include_combined=True):
+    """Run 037–041 or stop at 040 for the five-test notebook."""
+    return race_comparison({name: (name, "driver", "weighted") for name in DRIVER_VARIANTS
+                            if include_combined or name != "041"})
+
+
+def driver_changes(scores, reference="Grid", split="validation"):
+    """Count individual correct selections added and removed, even in a draw."""
+    val = scores.loc[scores.split.eq(split)]
+    keys = ["window", "meeting_key"] if reference == "Grid" else ["window", "meeting_key", "seed"]
+    base = val.loc[val.model.eq(reference), keys + ["hits", "picks"]]
+    paired = val.loc[val.model.ne("Grid")].merge(
+        base, on=keys, how="left", suffixes=("", "_ref"), validate="many_to_one")
+    if paired.hits_ref.isna().any():
+        raise ValueError("Missing reference prediction for a race.")
+    actual = paired.podium.str.split().map(set)
+    picks = paired.picks.str.split().map(set)
+    ref = paired.picks_ref.str.split().map(set)
+    paired["changed"] = picks != ref
+    paired["gained"] = [len((a - b) & p) for a, b, p in zip(picks, ref, actual)]
+    paired["lost"] = [len((b - a) & p) for a, b, p in zip(picks, ref, actual)]
+    paired["net"] = paired.hits - paired.hits_ref
+    if not paired.net.eq(paired.gained - paired.lost).all():
+        raise ValueError("Paired hits disagree with podium membership.")
+    totals = paired.groupby(["model", "seed"])[["changed", "gained", "lost", "net"]].sum()
+    return totals.groupby("model").mean()
+
+
+def driver_summary(scores, history):
+    val = scores.loc[scores.split.eq("validation")]
+    summary = val.groupby(["model", "window"]).hits.mean().unstack().add_prefix("val_")
+    summary["validation"] = val.groupby("model").hits.mean()
+    summary["seed_sd"] = val.groupby(["model", "seed"]).hits.mean().groupby("model").std()
+    summary["exact_rate"] = val.hits.eq(3).groupby(val.model).mean()
+    train = scores.loc[scores.split.eq("train") & scores.window.eq(18)]
+    summary["train_18"] = train.groupby("model").hits.mean()
+    selected = history.loc[history.selected].groupby("model")
+    summary["inputs"] = selected.inputs.first()
+    summary["parameters"] = selected.parameters.first()
+    summary["loss_gap"] = selected.gap.mean()
+    return summary.join(driver_changes(scores)).loc[["Grid", *sorted(selected.groups)]]
+
+
+def choose_variant(summary):
+    """Maximize mean hits, then winning windows, then prefer fewer parameters."""
+    values = summary.filter(regex="^val_")
+    rank = summary.drop(index="Grid").copy()
+    rank["wins"] = values.gt(values.loc["Grid"]).sum(axis=1)
+    return rank.sort_values(["validation", "wins", "parameters"], ascending=[False, False, True],
+                            kind="stable").index[0]
+
+
+# Freeze each validation selection before the next comparison.
+SELECTED_FEATURES = "039"
+RACE_CONFIGS = {name: (SELECTED_FEATURES, arch, "weighted") for name, arch in ARCHITECTURES.items()}
+SELECTED_ARCHITECTURE = "043"
+LOSS_CONFIGS = {SELECTED_ARCHITECTURE: RACE_CONFIGS[SELECTED_ARCHITECTURE]}
+LOSS_CONFIGS.update({name: (SELECTED_FEATURES, ARCHITECTURES[SELECTED_ARCHITECTURE], objective)
+                     for name, objective in OBJECTIVES.items()})
+RACE_SETTINGS = (
+    "Features 039 on actual starters, training-only mean imputation and scaling, flags unchanged. "
+    "Width 16, ReLU, dropout 0.30, Adam 0.001, four whole races per batch, 40 fixed epochs, seeds 42–46. "
+    "Mean loss by race. Validate on four races after 10/14/18, exclude races 23–50. "
+    "Hits out of three, exact unordered rate, seed SD of 12-race means, validation minus training loss. "
+    "Changed trios and individual hits gained/lost versus grid per 12 races, averaged over seeds. "
+    "Select by mean hits, then windows beating grid, then fewer parameters. Reused validation races."
+)
+
+
+def report_races(title, settings, configs, control):
+    scores, history = race_comparison(configs)
+    summary = driver_summary(scores, history)
+    chosen = choose_variant(summary)
+    record_experiment(title, f"{settings} {RACE_SETTINGS} Selected {chosen}.", summary)
+    print(f"Validation totals against {control}")
+    print(driver_changes(scores, control).round(3))
+    print("Validation hits by race, averaged across seeds")
+    val = scores.loc[scores.split.eq("validation")]
+    print(val.groupby(["window", "meeting_key", "model"]).hits.mean().unstack())
+    print("Selected", chosen)
+
+
+def phase_two_reference(name, *, include_test=False):
+    """Replay 036 for the milestone notebook or 026 for the frozen comparison."""
+    if name not in ("026", "036"):
+        raise ValueError("Expected Phase 2 reference 026 or 036.")
+    records, curves = [], []
+    for count, splits, raw, context in profile_windows():
+        data = {s: (X[raw], y) for s, (X, y) in splits.items() if include_test or s != "test"}
+        if name == "026":
+            data = next(d for key, d, _ in projection_variants(data, context) if key == name)
+        for seed in SEEDS:
+            history, predictions = run_model(data, seed, hidden_sizes=LARGE_HIDDEN if name == "036" else (32, 16))
+            meta = dict(model=name, seed=seed, window=count, inputs=data["train"][0].shape[1],
+                        parameters=history.attrs["parameters"])
+            curves.append(history.assign(**meta, selected=history.epoch.eq(predictions[0]["best_epoch"])))
+            records.extend(dict(row, **meta) for row in predictions)
+    history = pd.concat(curves, ignore_index=True)
+    history["gap"] = history.Validation - history.Train
+    return pd.DataFrame(records), history
+
+
+FINAL_MODEL = "048"
+FINAL_CONFIG = {FINAL_MODEL: LOSS_CONFIGS[FINAL_MODEL]}
+
+
+def history_curve():
+    tables = driver_inputs()
+    labels = tables[2]
+    events = pd.read_json(ROOT / "data/config/events.json").set_index("meeting_key").dates.str[-1].sort_values()
+    rows = []
+    for size in (6, 9, 12, 15, 18):
+        scores, history = race_comparison(FINAL_CONFIG, windows=(18,), history_size=size, tables=tables)
+        train = scores.loc[scores.split.eq("train") & scores.model.eq("Grid"), "meeting_key"]
+        valid = scores.loc[scores.split.eq("validation") & scores.model.eq("Grid"), "meeting_key"]
+        if set(train) != set(events.index[18 - size:18]) or set(valid) != set(events.index[18:22]):
+            raise ValueError("History subsets must end at race 18 and validate on races 19–22.")
+        y = labels.loc[labels.index.get_level_values("meeting_key").isin(train)]
+        summary = driver_summary(scores, history)
+        row = summary.loc[FINAL_MODEL, ["train_18", "validation", "seed_sd", "loss_gap", "net"]].to_dict()
+        rows.append(dict(races=size, starts=len(y), positives=int(y.sum()), grid=summary.loc["Grid", "validation"],
+                         **row))
+    return pd.DataFrame(rows).set_index("races").rename(columns={"train_18": "train"})
+
+
+def expanded_history(folder=ROOT / "data/derived/all_70"):
+    """Keep the last ten races fixed and extend the training window backwards."""
+    numeric, flags, labels = driver_inputs(folder=folder)
+    dates = pd.read_json(folder / "events.json").set_index("meeting_key").dates.str[-1].sort_values()
+    meetings = labels.index.get_level_values("meeting_key")
+    if (len(dates) != 70 or not dates.index.is_unique or not dates.is_unique or dates.isna().any()
+            or set(meetings) != set(dates.index)):
+        raise ValueError("Expected 70 distinct dated races matching the inventory.")
+    rows = []
+    for size in (20, 25, 30, 35, 40, 60):
+        train = meetings.isin(dates.index[60-size:60])
+        valid = meetings.isin(dates.index[60:])
+        keep = train | valid
+        groups = pd.Series(np.where(train, "train", "validation"), index=labels.index)
+        splits, _ = prepare_splits(numeric.loc[keep], flags.loc[keep], labels.loc[keep], groups.loc[keep])
+        data = {key: (X[DRIVER_VARIANTS["039"]], y) for key, (X, y) in splits.items()}
+        X, y = data["validation"]
+        grid = list(podium_picks(-X.grid_position, y))
+        predictions = [dict(row, model="Grid", split="validation") for row in grid]
+        gaps = []
+        for seed in SEEDS:
+            history, picks = run_race_model(data, seed, "sets", "pair")
+            predictions.extend(dict(row, model="048", seed=seed) for row in picks)
+            gaps.append(history.Validation.iloc[-1] - history.Train.iloc[-1])
+        scores = pd.DataFrame(predictions).assign(window=size)
+        val = scores.loc[scores.model.eq("048") & scores.split.eq("validation")]
+        changes = driver_changes(scores).loc["048"]
+        rows.append(dict(races=size, starts=int(train.sum()), positives=int(labels.loc[train].sum()),
+                         grid=np.mean([r["hits"] for r in grid]), train=scores.loc[scores.split.eq("train")].hits.mean(),
+                         validation=val.hits.mean(), seed_sd=val.groupby("seed").hits.mean().std(),
+                         exact_rate=val.hits.eq(3).mean(), loss_gap=np.mean(gaps), **changes.to_dict()))
+    return pd.DataFrame(rows).set_index("races")
+
+
+def final_comparison():
+    scores, _ = race_comparison(FINAL_CONFIG, include_test=True)
+    reference, _ = phase_two_reference("026", include_test=True)
+    scores = pd.concat([scores, reference], ignore_index=True)
+    summary = {}
+    for split in ("validation", "test"):
+        part = scores.loc[scores.split.eq(split)]
+        hits = part.groupby("model").hits
+        by_seed = part.groupby(["model", "seed"]).hits.mean()
+        table = hits.mean().to_frame("hits")
+        table["seed_sd"] = by_seed.groupby("model").std()
+        table["exact_rate"] = part.hits.eq(3).groupby(part.model).mean()
+        summary["retro_28" if split == "test" else "validation_12"] = table.join(
+            driver_changes(scores, split=split))
+        print(f"{split} hits by race, averaged across seeds")
+        print(part.groupby(["window", "meeting_key", "model"]).hits.mean().unstack().to_string())
+    return pd.concat(summary)
 
 
 def select_blocks(validation):
@@ -459,8 +714,87 @@ def main():
     mode.add_argument("--representation", action="store_true", help="Study capacity and representations in tests 031–035.")
     mode.add_argument("--large", action="store_true",
                       help="Run test 036 (618 inputs, 256/160 hidden units) with live losses and terminal charts.")
+    mode.add_argument("--driver-features", action="store_true", help="Compare driver features in tests 037–041.")
+    mode.add_argument("--race-models", action="store_true", help="Compare race architectures in tests 042–046.")
+    mode.add_argument("--race-losses", action="store_true", help="Compare 043 with objectives 047–050.")
+    mode.add_argument("--race-history", action="store_true", help="Run the training history study 051.")
+    mode.add_argument("--expanded-history", action="store_true", help="Run test 052 on the 70-race snapshot.")
+    mode.add_argument("--race-final", action="store_true", help="Compare frozen 048 with 026 and the grid.")
     args = parser.parse_args()
     torch.set_num_threads(1)
+    if args.expanded_history:
+        record_experiment(
+            "Test 052 · Expanded training history",
+            "Frozen 048 with features 039, Deep Sets 16/16, pairwise logistic loss, Adam 0.001, "
+            "dropout 0.30, four races per batch, 40 fixed epochs and seeds 42–46. "
+            "Train on the last 20/25/30/35/40/60 races through race 60. Fit means and scales on each "
+            "training subset. Evaluate on the same ten previously examined races 61–70. "
+            "Mean hits out of three, exact unordered rate, seed SD, validation minus training loss "
+            "and changes against grid averaged over seeds. Season mix and optimizer steps also vary.",
+            expanded_history(),
+        )
+        return
+    if args.race_history:
+        record_experiment(
+            "Test 051 · Training history",
+            "Frozen 048, features 039, Deep Sets 16/16, pairwise logistic loss by race. "
+            "Last 6/9/12/15/18 races through race 18. Refit imputation and scaling within each subset. "
+            "Adam 0.001, dropout 0.30, batches of four races, 40 epochs, seeds 42–46. "
+            "Hits and seed SD on races 19–22, net hits versus grid over four races. Actual starters. "
+            "Older seasons, circuit mix and optimizer step counts also vary. No epoch or subset selection.",
+            history_curve(),
+        )
+        return
+    if args.race_final:
+        record_experiment(
+            "Phase 3 · Frozen comparison",
+            "048 uses 039 features and Deep Sets 16/16 with pairwise logistic loss, four races per batch, "
+            "40 fixed epochs. Repeat 026 with training-only 80% profile PCA and 32/16 MLP, batch 32, "
+            "minimum weighted validation loss over 100 epochs. Both use training-only preprocessing, "
+            "Adam 0.001, dropout 0.30 and seeds 42–46. Validation on four races after 10/14/18. "
+            "Retrospective races 23–50 use models trained on 1–18. Mean hits, SD across seed means, "
+            "exact unordered rate, changed trios and individual gains/losses per split averaged over seeds. "
+            "Actual starters, reused races and different training schedules limit interpretation.",
+            final_comparison(),
+        )
+        return
+    if args.race_losses:
+        report_races("Tests 047–050 · Deep Sets objectives",
+                     "Repeat 043 weighted BCE, 047 unweighted BCE, 048 pairwise logistic, "
+                     "049 listwise cross-entropy with uniform podium mass, 050 equal parts 047 and 048. "
+                     "Loss gaps have different scales.", LOSS_CONFIGS, SELECTED_ARCHITECTURE)
+        return
+    if args.race_models:
+        report_races("Tests 042–046 · Race architectures",
+                     "042 individual 16/16 control, 043 Deep Sets with masked mean and nonlinear head, "
+                     "044/045 residual attention with 1/4 heads, 046 one Transformer block with four heads "
+                     "and 32 feed-forward units. Weighted BCE with training negatives per positive.",
+                     RACE_CONFIGS, "042")
+        return
+    if args.driver_features:
+        scores, history = driver_comparison()
+        record_experiment(
+            "Tests 037–041 · Driver features",
+            "037 uses grid and qualifying positions, penalties, missing flags and signed Q1 gaps "
+            "to fastest, third and teammate in seconds. 038 replaces gaps with percent of fastest. "
+            "039 adds field-median deviations in braking share (pp) and positive speed gain per lap "
+            "second (m/s²) to 037. 040 adds mean finish, podium and DNF rates over five earlier driver "
+            "starts and team weekends to 037. 041 combines 038 with both blocks. Training-only mean "
+            "imputation and scaling, binary flags unchanged. MLP 32/16, dropout 0.30, Adam 0.001, "
+            "four races per batch, seeds 42–46. Fixed 40 epochs, weighted BCE (training negatives per "
+            "positive), averaged by race. Four races after 10/14/18 score hits out of three. "
+            "SD across five 12-race means. Gap = validation "
+            "minus training loss. Exact rate ignores order. Changes and gains/losses against the grid "
+            "are totals over 12 races averaged across seeds. Actual starters. Last 28 excluded.",
+            driver_summary(scores, history),
+        )
+        print("Selected features", choose_variant(driver_summary(scores, history)))
+        print("Validation totals against 037")
+        print(driver_changes(scores, "037").round(3))
+        val = scores.loc[scores.split.eq("validation")]
+        print("Validation hits by race, averaged across seeds")
+        print(val.groupby(["window", "meeting_key", "model"]).hits.mean().unstack())
+        return
     if args.large:
         scores, history, _, _ = profile_comparison(project=False, architectures={"036": LARGE_HIDDEN})
         record_experiment(
