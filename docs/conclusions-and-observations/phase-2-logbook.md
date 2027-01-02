@@ -125,3 +125,5 @@ python ai/neural_network/experiments/podium_experiments.py --projection
 python ai/neural_network/experiments/podium_experiments.py --representation
 python ai/neural_network/experiments/podium_experiments.py --large
 ```
+
+[Continue to Phase 3 · Comparing drivers within each race](phase-3-logbook.md)

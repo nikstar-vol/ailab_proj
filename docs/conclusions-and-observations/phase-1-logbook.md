@@ -91,4 +91,4 @@ Both 013 and 015 gained one correct pair. The lower Brier score for 015 indicate
 
 ## Why 016 came next
 
-The strongest training fit in 003 coincided with poor later performance. The earlier comparisons changed context, profile width or capacity together. [Phase 2](../ailab_research_plan.md) returned to the podium task and fixed 18 context inputs. Test 016 established that reference before 017–020 added six channels at increasing resolutions. This gave the study a direct way to examine the cost of more detail.
+The strongest training fit in 003 coincided with poor later performance. The earlier comparisons changed context, profile width or capacity together. [Phase 2](phase-2-logbook.md) returned to the podium task and fixed 18 context inputs. Test 016 established that reference before 017–020 added six channels at increasing resolutions. This gave the study a direct way to examine the cost of more detail.

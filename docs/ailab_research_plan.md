@@ -2,7 +2,7 @@
 
 > Historical plan and recorded findings. The study closed after test 055. See the [final synthesis](conclusions-and-observations/overall.md) and [reproduction guide](reproduction.md). Earlier references to test races include previously examined events.
 
-**Phase 2 · Tests 016–036 completed** · [Main findings](conclusions-and-observations/README.md) · [Detailed logbook](conclusions-and-observations/phase-2-logbook.md)
+**Phase 2 · Tests 016–036 completed** · [Main findings](conclusions-and-observations/README.md) · [Detailed logbook](conclusions-and-observations/phase-2-logbook.md) · [Phase 3](conclusions-and-observations/phase-3-logbook.md)
 
 The central question is how a multilayer perceptron behaves with few training examples and many input features. We use Formula 1 to investigate why an MLP overfits and which changes reduce that behavior. The [first phase 2 notebook](../ai/neural_network/experiments/tests_016_020.ipynb) compares four levels of lap detail against context alone.
 
