@@ -6,6 +6,24 @@ import numpy as np
 import pandas as pd
 
 
+def _check_starters(index, labels):
+    if (labels.empty or not index.equals(labels.index) or not index.is_unique
+            or index.names != labels.index.names or index.names != ["meeting_key", "driver_id"]
+            or index.to_frame(index=False).isna().any().any()):
+        raise ValueError("Expected aligned, unique (meeting_key, driver_id) starter keys.")
+
+
+def _check_ordered(X, y, logits):
+    _check_starters(X.index, y)
+    if logits is not None and (logits.shape != (len(y), 4) or not logits.isfinite().all()):
+        raise ValueError("Expected four finite scores per aligned starter.")
+    if not y.isin([0, 1, 2, 3]).all():
+        raise ValueError("Expected podium positions 1–3 or class 0.")
+    for position in (1, 2, 3):
+        if not y.eq(position).groupby(level="meeting_key").sum().eq(1).all():
+            raise ValueError(f"Expected exactly one P{position} per race.")
+
+
 def ordered_podium(logits):
     # Relative to everyone finishing outside the podium, maximize joint log probability.
     gains = logits[:, 1:] - logits[:, :1]
@@ -15,8 +33,7 @@ def ordered_podium(logits):
 
 
 def race_results(X, y, logits=None):
-    if not X.index.equals(y.index) or (logits is not None and logits.shape != (len(y), 4)):
-        raise ValueError("Expected four scores per aligned starter.")
+    _check_ordered(X, y, logits)
     for meeting, rows in X.groupby(level="meeting_key").indices.items():
         drivers = X.index.get_level_values("driver_id")[rows].to_numpy()
         labels = y.iloc[rows].to_numpy()
@@ -34,6 +51,7 @@ def race_results(X, y, logits=None):
 
 def podium_hits(X_val, y_val, logits):
     # Count correct drivers, regardless of their order on the podium.
+    _check_ordered(X_val, y_val, logits)
     results = pd.DataFrame(index=X_val.index)
     results["score"] = logits.softmax(dim=1)[:, 1:].sum(dim=1).numpy()
     results["grid"] = X_val["grid_position"]
@@ -49,14 +67,19 @@ def podium_hits(X_val, y_val, logits):
 
 def podium_picks(scores, labels):
     """Rank by the positive class score. Break ties in the input order (grid order in the inventory)."""
-    if not scores.index.equals(labels.index) or not scores.notna().all():
-        raise ValueError("Expected one score per starter in label order.")
+    _check_starters(scores.index, labels)
+    if not pd.api.types.is_numeric_dtype(scores) or scores.isna().any() or not np.isfinite(scores).all():
+        raise ValueError("Expected one finite score per starter.")
+    if not labels.isin([0, 1]).all():
+        raise ValueError("Expected binary podium labels (0 or 1).")
+    counts = labels.eq(1).groupby(level="meeting_key").sum()
+    invalid = counts.index[counts.ne(3)]
+    if len(invalid):
+        raise ValueError(f"Expected three podium finishers for {invalid[0]}.")
     for meeting, field in scores.groupby(level="meeting_key", sort=False):
         top = field.nlargest(3).index
         actual = labels.loc[field.index]
-        if len(top) != 3 or actual.sum() != 3:
-            raise ValueError(f"Invalid podium for {meeting}.")
-        yield dict(meeting_key=meeting, hits=int(labels.loc[top].sum()),
+        yield dict(meeting_key=meeting, hits=int(labels.loc[top].eq(1).sum()),
                    picks=" ".join(top.get_level_values("driver_id")),
                    podium=" ".join(actual[actual == 1].index.get_level_values("driver_id")))
 

@@ -1,8 +1,12 @@
-# Phase 2 findings · Predicting the Formula 1 podium
+# Predicting the Formula 1 podium
 
 [All phases](overall.md) · [Phase 1](phase-1-logbook.md) · [Phase 2](phase-2-logbook.md) · [Phase 3](phase-3-logbook.md) · [Metric definitions](../metrics.md)
 
-**The starting grid remained the strongest predictor.** Picking the first three starters found 25 of the 36 podium finishers across 12 validation races. The best neural network, test 026, averaged 23.4 correct picks over those races across five seeds. That left a shortfall of 1.6 picks.
+**[Findings across all 55 tests](overall.md)** cover the preliminary comparisons, the MLP study below and the [race models and pretraining](phase-3.md). No model consistently improved on the starting grid. Use the phase logbooks above for individual results and the historical plans for the original questions and procedures.
+
+## Phase 2 findings
+
+Picking the first three starters found 25 of the 36 podium finishers across 12 validation races. The best Phase 2 network, test 026, averaged 23.4 correct picks over those races across five seeds. That left a shortfall of 1.6 picks.
 
 | Selection method | Mean hits out of three per validation race |
 |---|---:|
@@ -23,6 +27,6 @@
 
 The validation races also determined when to stop training. The last 28 races had already been examined. These comparisons cannot establish performance on an unseen season or tell us how much additional training data would help.
 
-The next question is whether comparing all starters within a race can correct more grid selections than it spoils. Keep the same three-driver objective and count both gains and losses against the grid.
+[Phase 3 tested joint scoring](phase-3.md#main-study--tests-037051). The selected Deep Sets model gained 4.2 correct drivers and lost 4.8 against the grid on validation, averaged over seeds. On the retrospective races its gains and losses canceled out.
 
 [Detailed logbook for tests 016–036](phase-2-logbook.md) · [Research plan](../ailab_research_plan.md) · [Experiment log](../experiments.md)

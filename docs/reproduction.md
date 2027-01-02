@@ -45,6 +45,17 @@ The 50-event registry supplies dates. Driver identities and penalties are in [da
 
 ## Check without training
 
+Run these commands from the repository root. The first needs only the Python dependencies. The second includes the same checks and also requires the main four tables and 50 overviews.
+
+```sh
+python -m unittest -v ai.neural_network.experiments.validate_q1.SyntheticChecks
+python -m unittest -v ai.neural_network.experiments.validate_q1
+```
+
+The synthetic cases cover invalid labels and keys, ties, both gain conventions, split dates, training-only imputation, scaling and PCA, masked scoring and pairwise loss. The archive check compares starter labels with the classifications and event registry. Expect 991 starts, 975 official Q1 times, 974 profiles and grid totals of 9 + 8 + 8 hits on validation and 59 on the retrospective 28 races. Neither command trains models or writes to the experiment log. Running `validate_q1.py` directly starts training.
+
+For individual checks of the input and model entry points, run the following commands.
+
 ```sh
 python ai/preprocessing/q1_preprocessing.py
 python ai/neural_network/models/train_q1.py

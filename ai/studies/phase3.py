@@ -98,7 +98,7 @@ def history_curve():
 
 
 def expanded_history(folder=ROOT / "data/derived/all_70"):
-    """Keep the last ten races fixed and extend the training window backwards."""
+    """Use the training API's validation slot for the ten retrospective races of 052."""
     numeric, flags, labels = driver_inputs(folder=folder)
     dates = pd.read_json(folder / "events.json").set_index("meeting_key").dates.str[-1].sort_values()
     meetings = labels.index.get_level_values("meeting_key")
@@ -173,7 +173,8 @@ def final_comparison():
         table["exact_rate"] = part.hits.eq(3).groupby(part.model).mean()
         summary["retro_28" if split == "test" else "validation_12"] = table.join(
             driver_changes(scores, split=split))
-        print(f"{split} hits by race, averaged across seeds")
+        period = "Retrospective" if split == "test" else "Validation"
+        print(f"{period} hits by race, averaged across seeds")
         print(part.groupby(["window", "meeting_key", "model"]).hits.mean().unstack().to_string())
     return pd.concat(summary)
 
@@ -265,9 +266,10 @@ def report_expanded_history():
         "dropout 0.30, four races per batch, 40 fixed epochs and seeds 42–46. "
         "Train on the last 20/25/30/35/40/60 races through race 60. Fit means and scales on each "
         "training subset. Evaluate on the same ten previously examined races 61–70. "
-        "Mean hits out of three, exact unordered rate, seed SD, validation minus training loss "
-        "and changes against grid averaged over seeds. Season mix and optimizer steps also vary.",
-        expanded_history(),
+        "Mean hits out of three, exact unordered rate, seed SD, retrospective minus training loss "
+        "and individual correct drivers gained/lost against grid averaged over seeds. "
+        "Season mix and optimizer steps also vary.",
+        expanded_history().rename(columns={"validation": "retro_10"}),
     )
 
 

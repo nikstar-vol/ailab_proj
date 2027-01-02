@@ -15,10 +15,10 @@ In Phase 2, compute the model's hit count minus the reference count for each rac
 
 For each seed, sum over the split before averaging across seeds. Both methods give the same **net** for identical selections. Compare gained and lost separately only within one convention.
 
-| Test 026 against the grid, 12 validation races | Changed trios | Gained | Lost | Net |
+| Test 026 against the grid, 12 validation races | Changed trios | Gained | Lost | Net hits |
 |---|---:|---:|---:|---:|
-| [Phase 2 logbook](conclusions-and-observations/phase-2-logbook.md) | 8.8 | 1.4 | 3.0 | −1.6 |
-| [Phase 3 frozen comparison](experiments.md) | 8.8 | 4.6 | 6.2 | −1.6 |
+| [Phase 2](conclusions-and-observations/phase-2-logbook.md) · hit differences per race | 8.8 | 1.4 | 3.0 | −1.6 |
+| [Phase 3 frozen comparison](conclusions-and-observations/phase-3.md#frozen-comparison-against-the-grid) · individual correct drivers | 8.8 | 4.6 | 6.2 | −1.6 |
 
 The model averaged 23.4 hits against 25 grid hits over these races. The difference is 23.4 − 25 = −1.6. The [036–040 notebook](../ai/neural_network/experiments/tests_036_040.ipynb) applies the Phase 3 convention even to its 036 reference.
 
@@ -32,6 +32,12 @@ The model averaged 23.4 hits against 25 grid hits over these races. The differen
 
 ## Splits and uncertainty
 
-Training hits describe fit. The first numbered group used four validation races. Subsequent main comparisons used three disjoint four-race validation windows following expanding training histories. The 28 later races were already known. In 052 the code calls the ten evaluation races *validation* for convenience. They are retrospective. Tests 051 and 052 have different evaluation races.
+Training hits describe fit. The first numbered group used four validation races. Subsequent main comparisons used three disjoint four-race validation windows following expanding training histories.
+
+| Study | Code or historical label | Interpretation |
+|---|---|---|
+| Main sample, races 23–50 | `test`, `retro_28`, formerly “held out” | 28 retrospective races already examined in earlier comparisons |
+| 051, races 19–22 | `validation` | Four validation races in the main sample |
+| 052, races 61–70 of the expanded sample | `validation` internally, `retro_10` in the CLI summary | Ten retrospective races also included in the main sample's last 28 |
 
 Seed SD is the sample standard deviation of the seed means on common races. The loss gap is validation loss minus training loss. Its scale depends on the objective. A smaller gap may reflect poorer training fit. Scores in the narrative use the precision of the source tables, so subtracting rounded means may differ slightly from reported differences.

@@ -46,7 +46,7 @@ Deep Sets advanced. The 0.4 extra correct picks across 12 races over 042 came fr
 
 Keep the Deep Sets architecture. A race with 19 starters has 3 × 16 = 48 podium versus non-podium pairs. Pairwise logistic loss averages the costs of those comparisons within each field. The listwise target assigns one third of the mass to each podium driver.
 
-| Test | Objective | Hits | SD | Gained | Lost |
+| Test | Objective | Hits | SD | Correct drivers gained vs grid | Correct drivers lost vs grid |
 |---|---|---:|---:|---:|---:|
 | 043 | Weighted binary cross-entropy, repeated control | 2.017 | 0.070 | 4.0 | 4.8 |
 | 047 | Binary cross-entropy | 1.967 | 0.075 | 3.2 | 4.6 |

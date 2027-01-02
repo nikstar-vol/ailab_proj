@@ -25,10 +25,15 @@ The numbered podium studies selected three drivers **in any order**. Picking A, 
 | First three starters | 2.167 | **2.083** | **2.107** |
 | 016 · MLP, context alone | 2.389 | 1.883 | 2.064 |
 | 020 · MLP, full Q1 profile | 2.911 | 1.617 | 1.714 |
-| 026 · MLP, PCA retaining 80% | 2.356 | **1.950** | 2.043 |
-| 048 · Deep Sets, pairwise ranking | 2.189 | 2.033 | **2.107** |
+| 026 · Phase 2 leader, MLP with 80% PCA | 2.356 | 1.950 | 2.043 |
+| 048 · Selected for the Phase 3 comparison, Deep Sets | 2.189 | 2.033 | **2.107** |
+| 053 and 055 · Pretrained Deep Sets, each | — | **2.083** | — |
 
-The training column uses the largest window. Validation covers the next four races after 10, 14 and 18 training races. These races guided model selection and, for the MLPs, epoch selection. The 28 later races had already been examined. Five seeds measure training variability on those same events. **Independent generalization remains untested.**
+The [pretraining follow-ups](docs/conclusions-and-observations/phase-3-logbook.md#053055--can-historical-grids-make-the-lap-summaries-more-useful) matched the grid on validation. Across 12 races and five seeds, 055 repeated all 60 grid trios. Test 053 changed one trio without changing its hit count. Dashes indicate training scores omitted here and retrospective races excluded from those runs.
+
+The 0.083 extra validation hits per race for 048 over 026 reflect changes in inputs, architecture, loss, batching and epoch selection. [Tests 042–046](docs/conclusions-and-observations/phase-3-logbook.md#042046--does-field-context-change-the-ranking) compared architectures with the same inputs and objective.
+
+The training column uses the largest window. Validation covers the next four races after 10, 14 and 18 training races. These races guided model selection and, for the MLPs, epoch selection. The 28 later races had already been examined. Five seeds measure training variability on those same events. **Independent generalization remains untested.** The [archive](results/README.md) lacks the original weights for 026 and 048.
 
 | Study | Main question | Evidence |
 |---|---|---|
@@ -69,7 +74,7 @@ flowchart TD
     class HITS outcome
 ```
 
-The diagram shows the largest training window. To retain at least 80% of the variance in the lap profiles, test 026 needed **8, 11 and 13 components** after training on 10, 14 and 18 races, respectively. Each window used only its training races to fit imputation, scaling and PCA.
+The diagram shows the largest training window. To retain at least 80% of the variance in the lap profiles, test 026 needed **8, 11 and 13 components** after training on 10, 14 and 18 races, respectively. Each window used only its training races to fit imputation, scaling and PCA. [Preprocessing notes](ai/preprocessing/README.md#reproducing-the-lap-and-penalty-features) explain lap timing uncertainty and how penalty scaling differed between phases.
 
 ## Local inputs
 
@@ -102,5 +107,5 @@ The [reproduction guide](docs/reproduction.md) separates checks, checkpoint load
 | [ai/neural_network](ai/neural_network/) | [MLP](ai/neural_network/models/mlp.py), [race architectures](ai/neural_network/models/race.py), [training](ai/neural_network/training.py), [losses](ai/neural_network/losses.py) and [evaluation](ai/neural_network/evaluation.py) |
 | [ai/studies](ai/studies/) | Implementations by phase, shared run settings and logging |
 | [Experiments](ai/neural_network/experiments/) | Numbered notebooks and original command entry points |
-| [docs](docs/) | [Metric definitions](docs/metrics.md), [phase journals](docs/conclusions-and-observations/overall.md), [historical proposals](docs/history/) and [Phase 3 conclusion](docs/conclusions-and-observations/phase-3.md) |
+| [docs](docs/) | [Metric definitions](docs/metrics.md), [overall findings](docs/conclusions-and-observations/overall.md), [historical proposals](docs/history/) and [Phase 3 conclusion](docs/conclusions-and-observations/phase-3.md) |
 | [results](results/) | Existing figures, checkpoint provenance and loading examples |

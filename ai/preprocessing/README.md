@@ -24,7 +24,15 @@ Use `meeting_key` to group the CSV by event. The `grand_prix` column is blank fo
 
 ## Explore all 50 Grands Prix
 
-Open [01_q1_exploration.ipynb](notebooks/01_q1_exploration.ipynb) and run all cells with a Jupyter kernel that has NumPy, pandas and Matplotlib. The notebook reads the local `output/q1_combined.jsonl` snapshot and the event registry. It checks coverage, compares Q1 pace with podium results and projects six telemetry summaries onto two principal components. The first 18 races determine the scaling and PCA directions, the next four form the validation set and the remaining 28 form the held-out set.
+Open [01_q1_exploration.ipynb](notebooks/01_q1_exploration.ipynb) and run all cells with a Jupyter kernel that has NumPy, pandas and Matplotlib. The notebook reads the local `output/q1_combined.jsonl` snapshot and the event registry. It checks coverage, compares Q1 pace with podium results and projects six telemetry summaries onto two principal components. The first 18 races determine the scaling and PCA directions, the next four form the validation set and the remaining 28 are [retrospective](../../docs/metrics.md#splits-and-uncertainty) because earlier work already examined them.
+
+## Reproducing the lap and penalty features
+
+**Penalty scale.** With one positive flag in 358 starts, standardization maps 1 to √357 ≈ 18.894 and 0 to −1/√357 ≈ −0.053. This is how [Phase 2](podium_features.py) encoded `back_of_grid` in the 18-race training window. Neither shorter training window contained a positive example. Phase 3's `driver_inputs` passes the flag through as 0 or 1. Preserve the original encoding when repeating a study. Its effect on hits has not been isolated.
+
+**Timing.** A 90.2 s window for a 90.0 s official lap gives `window_delta_ms = (90.2 − 90.0) × 1000 = +200`. [Resampling](q1_preprocessing.py) integrates speed over the recorded window and expresses each sample's position as a fraction of that distance. The [acceleration summary](podium_features.py) divides positive speed increments in m/s by the official lap time. Replacing one duration with the other can move the distance points or leave samples outside the window.
+
+Of 974 usable laps, 309 differed by more than 100 ms in absolute time and 22 by more than 500 ms. The largest discrepancy was −1.890 s for Hamilton in Hungary 2025. For a sensitivity check on those 22 laps, keep the recorded start, end at the official duration, discard later samples and extend the last speed over any remaining gap. Resample both versions at 100 points. The median across laps of the mean absolute speed difference was 10.76 km/h. The median number of points with a different brake state was 7 of 100. This tests one possible boundary change. It cannot identify the true boundaries or quantify a change in prediction accuracy. The published runs used the original windows.
 
 ## What has already been done
 

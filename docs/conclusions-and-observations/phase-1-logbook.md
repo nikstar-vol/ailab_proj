@@ -80,7 +80,7 @@ All five seeds of 007 added Russell at Las Vegas 2025. That one race explains th
 
 A single sigmoid unit estimated whether the front starter would beat the other driver on the team. Each fit began at zero and used full-batch LBFGS for up to 50 steps with mean binary cross-entropy plus 0.01 times the sum of squared weights. Training expanded every four races after the first ten. Each window fitted its own scaling.
 
-| Test | Inputs | Early pairs, 117 | Later pairs, 268 | Later gained / lost | Later Brier |
+| Test | Inputs | Early pairs, 117 | Later pairs, 268 | Later correct pair calls gained / lost | Later Brier |
 |---|---|---:|---:|---:|---:|
 | Grid | Front starter | 79 | 190 | 0 / 0 | — |
 | 011 | Log of one plus grid gap | 79 | 190 | 0 / 0 | 0.1920 |

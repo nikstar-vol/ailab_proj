@@ -30,7 +30,7 @@ DRIVER_VARIANTS = {
 }
 
 
-def race_records(root):
+def race_records(root, *, target=None):
     """Read race outcomes in date order for labels and strictly lagged histories."""
     events = json.loads((root / "data/config/events.json").read_text(encoding="utf-8"))
     identities = json.loads((root / "data/config/drivers.json").read_text(encoding="utf-8"))
@@ -53,12 +53,23 @@ def race_records(root):
                 raise ValueError(f"Invalid grid penalty for {meeting}.")
             if type(result["dnf"]) is not bool:
                 raise ValueError(f"Missing retirement status for {meeting}.")
+            finish = result["finish_position"]
+            position = finish if finish in (1, 2, 3) else 0
+            if result["target"] != position:
+                raise ValueError(f"Podium label disagrees with classification for {meeting}, {driver['code']}.")
             rows.append(dict(
                 meeting_key=meeting, driver_id=identities[driver["name"]], team=driver["team"],
                 grid_penalty=0 if drop == "back" else drop, back_of_grid=int(drop == "back"),
-                finish=result["finish_position"], dnf=int(result["dnf"]), podium=int(result["target"] > 0),
+                finish=finish, dnf=int(result["dnf"]), podium=int(position > 0), position=position,
             ))
-    return pd.DataFrame(rows).set_index(KEYS, verify_integrity=True)
+    records = pd.DataFrame(rows).set_index(KEYS)
+    if not records.index.is_unique:
+        raise ValueError("Duplicate starter in the overview files.")
+    expected = records.pop("position")
+    if target is not None:
+        if set(records.index) != set(target.index) or not expected.eq(target.reindex(records.index)).all():
+            raise ValueError("Starter keys or podium positions disagree with the overview files.")
+    return records
 
 
 def previous_five(values):
@@ -98,9 +109,7 @@ def race_features(numeric, records):
 
 def podium_tables(root=ROOT, *, points=len(GRID), team_rates=False):
     numeric, flags, target = load_inputs(root, points)
-    records = race_records(root)
-    if set(records.index) != set(target.index) or not records.podium.reindex(target.index).eq(target.gt(0)).all():
-        raise ValueError("Starter keys or podium labels disagree with the overview files.")
+    records = race_records(root, target=target)
     form = form_features(records, team_rates=team_rates).reindex(target.index)
     race = race_features(numeric, records.loc[target.index])
     flags["teammate_missing"] = race.teammate_delta.isna().astype(int)
@@ -203,9 +212,7 @@ def teammate_features(starters):
 
 def teammate_inputs(root=ROOT):
     features, target, _ = load_starters(root / "data/derived")
-    records = race_records(root)
-    if set(records.index) != set(target.index) or not records.podium.eq(target.loc[records.index].gt(0)).all():
-        raise ValueError("Teammate starters or podium labels disagree with the overview files.")
+    records = race_records(root, target=target)
     return teammate_features(records.join(features[["grid_position", "q1_s"]], how="left"))
 
 

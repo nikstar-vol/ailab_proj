@@ -77,8 +77,13 @@ def load_starters(folder: Path) -> tuple[pd.DataFrame, pd.Series, pd.Series]:
     laps = samples.loc[starters, "profile"].copy()
     df["profile_missing"] = laps.isna().astype(int)
 
-    if not df["q1_s"].equals(inventory["q1_s"]):
-        raise ValueError("Q1 times disagree with the inventory.")
+    for column in ("grid_position", "qualifying_position", "q1_s"):
+        if not df[column].equals(inventory[column]):
+            raise ValueError(f"{column} disagrees with the inventory.")
+    grid = df["grid_position"]
+    if (not np.isfinite(grid).all() or grid.le(0).any()
+            or grid.groupby(level="meeting_key").diff().le(0).any()):
+        raise ValueError("Expected positive, strictly increasing grid positions within each race.")
     if not laps.notna().equals(inventory["telemetry_count"].gt(0)):
         raise ValueError("Q1 profiles disagree with the inventory.")
     if not df["q1_missing"].equals(samples.loc[starters, "q1_missing"]):

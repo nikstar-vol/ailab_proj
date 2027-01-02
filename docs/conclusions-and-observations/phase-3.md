@@ -14,11 +14,23 @@ A hit is one correctly selected podium driver. An exact trio requires all three.
 | 026 · Phase 2 MLP with 80% PCA | 1.950 | 13.3% | 2.043 | 25.7% |
 | 048 · Deep Sets with pairwise ranking | 2.033 | **21.7%** | **2.107** | 25.0% |
 
-Validation used four races after each of the first 10, 14 and 18 training races. The retrospective comparison used races 23–50 and models trained on races 1–18. Preprocessing was fitted on training races only. Each network result averages five seeds. Test 048 gained 5.8 correct picks against the grid and lost 5.8 across the 28 retrospective races on average. The tied score therefore reflects gains and losses that canceled across races.
+Validation used four races after each of the first 10, 14 and 18 training races. The retrospective comparison used races 23–50 and models trained on races 1–18. Preprocessing was fitted on training races only. Each network result averages five seeds.
+
+### Frozen comparison against the grid
+
+Count [individual correct drivers exchanged](../metrics.md#one-race-two-ways-to-count-a-change) over each period, then average the totals across seeds. For 048 the retrospective tie conceals changes in both directions.
+
+| Model and period | Correct drivers gained | Correct drivers lost | Net hits |
+|---|---:|---:|---:|
+| 026 · Validation, 12 races | 4.6 | 6.2 | −1.6 |
+| 048 · Validation, 12 races | 4.2 | 4.8 | −0.6 |
+| 048 · Retrospective, 28 races | 5.8 | 5.8 | 0.0 |
+
+### How the model was selected
 
 - **Features (037–041).** Adding field-relative braking and acceleration summaries to grid and Q1 context (039) tied the compact control (037) at 2.000 validation hits per race. Of the two tied models, 039 alone beat the grid in a window and advanced. Relative Q1 gaps, recent driver and team form, and the combined feature set all scored lower overall.
 - **Architecture (042–046).** Deep Sets (043) combines each driver's encoding with the mean encoding of the starters in that race. With 753 parameters, it led the architecture comparison at 2.017 validation hits per race. The individual and attention models scored 1.983 and the Transformer scored 1.933.
-- **Objective (047–050).** Pairwise ranking (048) scored 2.033 validation hits per race. It gained 4.2 correct picks against the grid and lost 4.8 across the 12 races on average, a net loss of 0.6 picks. Its higher validation exact-trio rate answers a separate question from mean hits.
+- **Objective (047–050).** Pairwise ranking (048) scored 2.033 validation hits per race. Its higher validation exact-trio rate answers a separate question from mean hits.
 - **Training history (051).** On the same four validation races (19–22), training on 6, 9, 12, 15 and 18 races yielded 1.850, 2.050, 2.050, 2.100 and 2.150 hits per race. With 18 races the model averaged 2.189 training hits. Adding older races also changed the season and circuit mix and the number of optimizer steps.
 
 ## Follow-up studies · Tests 052–055

@@ -4,7 +4,9 @@
 
 **Logbooks** · [Phase 1 (001–015)](conclusions-and-observations/phase-1-logbook.md) · [Phase 2 (016–036)](conclusions-and-observations/phase-2-logbook.md) · [Phase 3 (037–055)](conclusions-and-observations/phase-3-logbook.md)
 
-**Phase 2 · Tests 016–036 completed** · [Main findings](conclusions-and-observations/README.md)
+**Phase 2 · Tests 016–036 completed** · [Main findings](conclusions-and-observations/README.md#phase-2-findings)
+
+Use the [Phase 2 logbook](conclusions-and-observations/phase-2-logbook.md) for reported results. This plan preserves the rationale and procedures, including proposals written before later comparisons.
 
 The central question is how a multilayer perceptron behaves with few training examples and many input features. We use Formula 1 to investigate why an MLP overfits and which changes reduce that behavior. The [first phase 2 notebook](../ai/neural_network/experiments/tests_016_020.ipynb) compares four levels of lap detail against context alone.
 

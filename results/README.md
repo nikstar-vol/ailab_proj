@@ -2,7 +2,9 @@
 
 [Research findings](../docs/conclusions-and-observations/overall.md) · [Reproduction guide](../docs/reproduction.md) · [Technical log](../docs/experiments.md)
 
-This archive covers the preliminary ordered task and tests 001–015. Later studies survive as aggregate results and notebook interpretations. There are no saved checkpoints for 026 or 048.
+This archive covers the preliminary ordered task and tests 001–015. Later studies survive as aggregate results and notebook interpretations. There are no saved checkpoints for 026 or 048. Retraining can check whether the reported pattern repeats. It cannot recover the original per-race decisions with certainty.
+
+For a future study that needs exact replay, plan preservation before training. A replay package would need the selected weights per seed and window, feature order, fitted preprocessing, split identifiers, code revision, environment and reference predictions. The current scripts keep new runs in memory and append only aggregate measurements.
 
 ![Correct picks relative to the starting grid for tests 001–015](figures/tests_001_015.png)
 
@@ -17,7 +19,7 @@ The same 28 Grands Prix appear in both panels. The podium task counts three pick
 
 **Provenance.** `q1_full.pt`, `q1_pca.pt` and `q1_pca_100.pt` are original checkpoints. The validation and numbered bundles were regenerated with code from `4cc2a70`. The restored validation and 001–005 models matched the archived picks and selected epochs. Tests 006–015 reproduced the reported aggregate results. These reruns use the same races and do not provide independent evidence of generalization.
 
-**Load a model without training.** Run from the repository root. Test 007 with seed 42 selected 60 of 84 podium drivers in its test split.
+**Load a model without training.** Run from the repository root. Test 007 with seed 42 selected 60 of 84 podium drivers in the 28 retrospective races.
 
 ```python
 from pathlib import Path

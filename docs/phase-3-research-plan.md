@@ -6,6 +6,8 @@
 
 **Completed · tests 037–055.** The main comparison covers 037–051. The follow-ups cover longer histories and pretraining. The starting grid remains the preferred rule for maximizing correct podium picks. The selected Deep Sets model improved on the Phase 2 MLP. It trailed the grid on validation and tied it on the previously examined races.
 
+Use the [Phase 3 logbook](conclusions-and-observations/phase-3-logbook.md) for individual results and the [Phase 3 conclusion](conclusions-and-observations/phase-3.md) for the frozen comparison. This plan preserves the rationale and procedures.
+
 ## Final comparison
 
 Mean correct picks per race out of three. Each network result averages five seeds. Exact trios ignore order.
@@ -28,7 +30,7 @@ Test 052 uses the separate local snapshot in `data/derived/all_70/` with the fou
 
 The frozen 048 model uses the 12 inputs of 039. The inventory supplies teams and the grid. This comparison needs no additional session streams. Each training subset ends at race 60. Fit preprocessing on that subset and score races 61–70. The grid picked 22 of 30 podium finishers. The model averaged 21.2 with 60 training races, a deficit of 0.8 picks over ten races.
 
-| Training races | Mean hits | Seed SD |
+| Training races | Retrospective hits per race (61–70) | Seed SD |
 |---:|---:|---:|
 | 20 | 2.100 | 0.071 |
 | 25 | 2.100 | 0.071 |

@@ -1,6 +1,6 @@
 # Formula 1 research notes · 2023–2025
 
-> Historical notes. The study closed after test 055. See the [final synthesis](conclusions-and-observations/overall.md) and [reproduction guide](reproduction.md). Earlier references to test races include previously examined events.
+> Historical notes. The study closed after test 055. See the [final synthesis](conclusions-and-observations/overall.md) and [reproduction guide](reproduction.md). The final 28 races called “test” or “held out” below are [retrospective](metrics.md#splits-and-uncertainty).
 
 **Manual preprocessing.** The [independent workspace](../ai/preprocessing/README.md) is reserved for the user’s own preprocessing code. The Q1 inventory and samples in `ai/preprocessing/input/` are a snapshot of the 60 Abu Dhabi entries. Use `data/derived/` for the expanded sample.
 
