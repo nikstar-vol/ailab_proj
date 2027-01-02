@@ -10,11 +10,14 @@ import torch
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from ai.neural_network.experiments.compare_q1 import compress_profiles, race_results
-from ai.neural_network.models.train_q1 import (
-    Hyperparameters, Q1Trainer, build_model, record_experiment, to_tensors, weighted_loss,
+from ai.neural_network.evaluation import race_results
+from ai.neural_network.losses import weighted_loss
+from ai.neural_network.models.mlp import Hyperparameters, build_model
+from ai.neural_network.training import Q1Trainer, to_tensors
+from ai.studies.reporting import record_experiment
+from ai.preprocessing.q1_preprocessing import (
+    ROOT, compress_profiles, load_inputs, prepare_splits, split_races,
 )
-from ai.preprocessing.q1_preprocessing import ROOT, load_inputs, prepare_splits, split_races
 
 
 def validation_windows():

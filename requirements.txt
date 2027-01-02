@@ -1,0 +1,6 @@
+# Versions checked on CPython 3.15.2. See docs/reproduction.md for CPU installation.
+numpy==2.5.4
+pandas==3.1.1
+scikit-learn==1.10.0
+torch==2.15.0
+matplotlib==3.11.2

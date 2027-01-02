@@ -1,6 +1,8 @@
 # Phase 3 · Competitive learning and the final podium model
 
-**Completed · tests 037–051.** The starting grid remains the preferred rule for maximizing correct podium picks. The selected Deep Sets model improved on the Phase 2 MLP. It trailed the grid on validation and tied it on the previously examined races.
+> Historical plan and recorded findings. The study closed after test 055. See the [final synthesis](conclusions-and-observations/overall.md) and [reproduction guide](reproduction.md). Earlier references to test races include previously examined events.
+
+**Completed · tests 037–055.** The main comparison covers 037–051. The follow-ups cover longer histories and pretraining. The starting grid remains the preferred rule for maximizing correct podium picks. The selected Deep Sets model improved on the Phase 2 MLP. It trailed the grid on validation and tied it on the previously examined races.
 
 ## Final comparison
 
@@ -22,7 +24,7 @@ Mean correct picks per race out of three. Each network result averages five seed
 
 Test 052 uses the separate local snapshot in `data/derived/all_70/` with the four [derived tables](../README.md#local-inputs) and its own `events.json`. It covers 70 races from 2023 through 2025, with 1,387 starts, 1,367 official Q1 times and 1,365 usable profiles. The expanded 2023 season has 436 starts and 430 usable profiles. Bottas's British qualifying disqualification excludes his Q1 time. De Vries's Saudi Arabian time remains valid despite a zeroed car feed. The [official grid notes](https://www.formula1.com/en/results/2023/races) supply the 2023 penalties.
 
-The frozen 048 model uses the 12 inputs of 039. The inventory supplies teams and the grid, so this study can run while other session streams are still downloading. Each training subset ends at race 60. Fit preprocessing on that subset and score races 61–70. The grid picked 22 of 30 podium finishers. The model averaged 21.2 with 60 training races, a deficit of 0.8 picks over ten races.
+The frozen 048 model uses the 12 inputs of 039. The inventory supplies teams and the grid. This comparison needs no additional session streams. Each training subset ends at race 60. Fit preprocessing on that subset and score races 61–70. The grid picked 22 of 30 podium finishers. The model averaged 21.2 with 60 training races, a deficit of 0.8 picks over ten races.
 
 | Training races | Mean hits | Seed SD |
 |---:|---:|---:|

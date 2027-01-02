@@ -4,6 +4,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from sklearn.decomposition import PCA
 from sklearn.impute import SimpleImputer
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
@@ -16,7 +17,8 @@ GRID = np.linspace(0, 1, 100)
 CHANNELS = ["speed", "rpm", "throttle", "n_gear", "brake_on", "drs_12_or_14"]
 
 
-def distance_m(time, speed_kmh):
+def distance_m(time: np.ndarray, speed_kmh: np.ndarray) -> np.ndarray:
+    """Integrate speeds in km/h over elapsed seconds using the trapezoidal rule."""
     speed = speed_kmh / 3.6
     dt = np.diff(time)
     if len(time) < 2 or not (dt > 0).all() or not (speed > 0).all():
@@ -25,7 +27,8 @@ def distance_m(time, speed_kmh):
     return np.r_[0, steps.cumsum()]
 
 
-def resample(profile, points=len(GRID)):
+def resample(profile: dict, points: int = len(GRID)) -> np.ndarray:
+    """Return six channel rows sampled at equal fractions of the lap distance."""
     if not isinstance(points, int) or points < 2:
         raise ValueError("A lap needs at least two distance points.")
     grid = np.linspace(0, 1, points)
@@ -51,7 +54,12 @@ def resample(profile, points=len(GRID)):
     return np.vstack(continuous + [states])
 
 
-def load_starters(folder):
+def load_starters(folder: Path) -> tuple[pd.DataFrame, pd.Series, pd.Series]:
+    """Align the four local tables in inventory order before selecting features."""
+    required = ("q1.csv", "features.csv", "targets.csv", "q1_samples.jsonl")
+    missing = [name for name in required if not (folder / name).is_file()]
+    if missing:
+        raise FileNotFoundError(f"Missing local inputs in {folder}: {', '.join(missing)}. See docs/reproduction.md.")
     inventory = pd.read_csv(folder / "q1.csv").set_index(KEYS)
     features = pd.read_csv(folder / "features.csv").set_index(KEYS)
     targets = pd.read_csv(folder / "targets.csv").set_index(KEYS)
@@ -83,7 +91,8 @@ def load_starters(folder):
     return df, y, laps
 
 
-def split_races(starters, events_file, train_races=18):
+def split_races(starters: pd.MultiIndex, events_file: Path, train_races: int = 18) -> pd.Series:
+    """Assign each whole race by date, reserving four events for validation."""
     events = pd.read_json(events_file).set_index("meeting_key")
     dates = pd.to_datetime(events["dates"].str[-1]).sort_values()
     meetings = starters.get_level_values("meeting_key")
@@ -118,6 +127,9 @@ def load_inputs(root, points=len(GRID), *, folder=None):
 
 
 def prepare_splits(numeric, flags, y, groups):
+    """Estimate all preprocessing parameters from this window's training starters."""
+    if not all(numeric.index.equals(table.index) for table in (flags, y, groups)):
+        raise ValueError("Features, flags, labels and split assignments must share starter order.")
     train = numeric.loc[groups == "train"]
     if train.isna().all().any():
         raise ValueError("Cannot calculate a training mean for an entirely missing feature.")
@@ -130,7 +142,7 @@ def prepare_splits(numeric, flags, y, groups):
     preprocessor.fit(train)
     scaled = preprocessor.transform(numeric)
 
-    # Keep the two binary flags unchanged and preserve the column order from 02.
+    # Keep missingness flags unscaled and preserve the feature order for checkpoints.
     X = pd.concat([scaled[CONTEXT], flags, scaled.drop(columns=CONTEXT)], axis=1)
     if not X.index.equals(y.index) or not np.isfinite(X).all().all():
         raise ValueError("Invalid model inputs or misaligned labels.")
@@ -140,6 +152,20 @@ def prepare_splits(numeric, flags, y, groups):
         rows = groups == name
         splits[name] = X.loc[rows], y.loc[rows]
     return splits, preprocessor
+
+
+def compress_profiles(splits, context=None):
+    """Fit PCA on the training profile only and keep context columns separate."""
+    if context is None:
+        context = CONTEXT + FLAGS
+    train = splits["train"][0].drop(columns=context)
+    pca = PCA(n_components=0.95, svd_solver="full").set_output(transform="pandas")
+    pca.fit(train)
+    compressed = {}
+    for name, (X, y) in splits.items():
+        profiles = pca.transform(X.drop(columns=context))
+        compressed[name] = pd.concat([X[context], profiles], axis=1), y
+    return compressed, pca
 
 
 def prepare_data(root=ROOT):

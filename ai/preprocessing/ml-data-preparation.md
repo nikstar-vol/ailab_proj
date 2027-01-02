@@ -1,6 +1,6 @@
 # ML data preparation pipeline
 
-This guide summarizes the lesson in `1_ML_Pipeline.ipynb` and applies it to the F1 podium prediction project. Start with the [existing local tables](../../README.md#local-inputs). The steps below describe how to turn those tables into model inputs and aligned labels for each split.
+This guide summarizes an external classroom lesson (`1_ML_Pipeline.ipynb`, outside this repository) and applies it to the F1 podium prediction project. Start with the [existing local tables](../../README.md#local-inputs). The steps below describe how to turn those tables into model inputs and aligned labels for each split.
 
 ## A four-row example
 

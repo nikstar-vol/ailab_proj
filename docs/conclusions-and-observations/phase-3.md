@@ -1,5 +1,7 @@
 # Phase 3 conclusion · Race-level podium prediction
 
+[All phases](overall.md) · [Phase 1](phase-1-logbook.md) · [Phase 2](phase-2-logbook.md) · [Phase 3](phase-3-logbook.md) · [Metric definitions](../metrics.md)
+
 **The first three starters remain the preferred rule for maximizing correct podium picks.** The selected Deep Sets model (048) improved on the Phase 2 MLP, but the grid averaged more hits on validation. The model tied the grid on previously examined races.
 
 ## Main study · Tests 037–051

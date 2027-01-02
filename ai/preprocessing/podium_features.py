@@ -1,7 +1,6 @@
 """Pre-race Q1 features and rolling form for podium and teammate experiments."""
 
 import json
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -32,10 +31,11 @@ DRIVER_VARIANTS = {
 
 
 def race_records(root):
+    """Read race outcomes in date order for labels and strictly lagged histories."""
     events = json.loads((root / "data/config/events.json").read_text(encoding="utf-8"))
     identities = json.loads((root / "data/config/drivers.json").read_text(encoding="utf-8"))
     # Meeting keys and driver codes refer to the starting-grid notes linked in docs/session.md.
-    penalties = json.loads(Path(__file__).with_name("grid_penalties.json").read_text(encoding="utf-8"))
+    penalties = json.loads((root / "data/config/grid_penalties.json").read_text(encoding="utf-8"))
     rows = []
     for event in sorted(events, key=lambda e: e["dates"][-1]):
         meeting = event["meeting_key"]
@@ -142,7 +142,7 @@ def driver_inputs(root=ROOT, *, folder=None):
     else:
         numeric, flags, target = load_inputs(root, folder=folder)
         inventory = pd.read_csv(folder / "q1.csv").set_index(KEYS)
-        penalties = json.loads(Path(__file__).with_name("grid_penalties.json").read_text(encoding="utf-8"))
+        penalties = json.loads((root / "data/config/grid_penalties.json").read_text(encoding="utf-8"))
         drops = [penalties[str(k)].get(code, 0) for k, code in zip(inventory.index.get_level_values(0), inventory.code)]
         records = inventory[["team"]].copy()
         records["grid_penalty"] = [0 if value == "back" else value for value in drops]

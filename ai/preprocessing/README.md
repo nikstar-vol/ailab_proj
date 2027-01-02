@@ -1,6 +1,6 @@
 # Q1 preprocessing
 
-[Notebook 02](notebooks/02_q1_profiles.ipynb) and [q1_preprocessing.py](q1_preprocessing.py) read the four tables in `data/derived/` and the race dates in `data/config/events.json`. They prepare the inputs in memory. [Notebook 03](../neural_network/models/03_q1_mlp.ipynb) runs notebook 02, and [train_q1.py](../neural_network/models/train_q1.py) imports the Python module. Neither route requires the manual snapshots.
+[Notebook 02](notebooks/02_q1_profiles.ipynb) and [q1_preprocessing.py](q1_preprocessing.py) read the four tables in `data/derived/` and the race dates in `data/config/events.json`. They prepare the inputs in memory. [Notebook 03](../neural_network/models/03_q1_mlp.ipynb) uses the same Python preprocessing as [train_q1.py](../neural_network/models/train_q1.py). Neither route requires the manual snapshots.
 
 ## Manual experiments
 
@@ -56,7 +56,7 @@ The original `input/` snapshot covers only the three Abu Dhabi events with meeti
 
 - Verstappen’s first car sample arrived at 0.119 s and his first location sample at 0.287 s. Align the streams by timestamp. His 84.155 s window is 5 ms shorter than his official lap time.
 - Sargeant has `q1_missing = 1` and `profile = null`. Check for this case before reading the arrays. Zero speed would imply a stationary car.
-- In the Abu Dhabi snapshot, `brake` takes values 0, 100 and 104, and `drs` takes values 8, 10, 12 and 14. The full 50-event sample also includes DRS codes 9 and 11. At Abu Dhabi, Russell has one sample with throttle or brake above 100 in 2024. Antonelli has four in 2025. Decide how to handle code 104 before converting these channels.
+- In the Abu Dhabi snapshot, `brake` takes values 0, 100 and 104, and `drs` takes values 8, 10, 12 and 14. The full 50-event sample also includes DRS codes 9 and 11. At Abu Dhabi, Russell has one sample with throttle or brake above 100 in 2024. Antonelli has four in 2025. The automated pipeline clips throttle to 100 and marks positive brake codes as active. The local source remains unchanged.
 - Race control deleted and later reinstated Pérez’s 83.559 s lap in 2024. The CSV records `reinstated = 1`.
 
 For podium prediction, use only information available before the race starts. To reproduce lap selection yourself, start with the 2023 event overview (`data/events/2023/abu_dhabi/Abu_Dhabi_2023_overview.json`). The [research notes](../../docs/session.md) explain the event exports.

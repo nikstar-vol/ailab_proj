@@ -1,5 +1,7 @@
 # Formula 1 research notes · 2023–2025
 
+> Historical notes. The study closed after test 055. See the [final synthesis](conclusions-and-observations/overall.md) and [reproduction guide](reproduction.md). Earlier references to test races include previously examined events.
+
 **Manual preprocessing.** The [independent workspace](../ai/preprocessing/README.md) is reserved for the user’s own preprocessing code. The Q1 inventory and samples in `ai/preprocessing/input/` are a snapshot of the 60 Abu Dhabi entries. Use `data/derived/` for the expanded sample.
 
 **Current status.** The four files in `data/derived/` cover 991 starts across 50 Grands Prix. There are 975 official best Q1 times and 974 usable profiles with 309,220 car samples and 315,879 location records. Sixteen starters had no official Q1 time. One further car feed was entirely zero. The local notebook snapshots in `ai/preprocessing/output/` cover the same starts.
@@ -8,7 +10,7 @@
 
 The [research plan](ailab_research_plan.md) and [tests 016–020](../ai/neural_network/experiments/tests_016_020.ipynb) focus on overfitting with high-dimensional inputs. The local inputs are fixed. The archive coverage and source checks below document how the sample was assembled.
 
-Across 12 validation races, the 10- and 25-point profiles tied at 1.817 hits per race. Each beat the 100-point profile in all three windows. The 18-feature context control led the five networks at 1.883. The starting grid scored 2.083. The [results table](../README.md#lap-resolution) separates the 28 previously examined races from validation.
+Across 12 validation races, the 10- and 25-point profiles tied at 1.817 hits per race. Each beat the 100-point profile in all three windows. The 18-feature context control led the five networks at 1.883. The starting grid scored 2.083. The [results table](conclusions-and-observations/phase-2-logbook.md) separates the 28 previously examined races from validation.
 
 ## Form model capacity
 
@@ -25,7 +27,7 @@ Across five runs on the same 28 test races the larger network gained three corre
 
 [Tests 001–005](../ai/neural_network/experiments/tests_001_005.ipynb) summarize the [binary experiments](../ai/neural_network/experiments/podium_experiments.py) and the wider Form network. The four MLPs predict podium membership. Each race contributes three picks ranked by positive class score. Equal scores follow grid order. A correct pick counts once, regardless of finish position. Class weighting makes the scores unsuitable as calibrated probabilities.
 
-The [feature builder](../ai/neural_network/models/podium_features.py) uses actual starters and official best Q1 laps. Q1 rank and the gap to the fastest lap use available starter times. The teammate gap is the driver's time minus the teammate's time in seconds. Missing teammates and missing profiles stay in the sample. The [penalty registry](../ai/neural_network/models/grid_penalties.json) encodes the published grid drops from the Formula 1 starting-grid notes linked in the race tables below. Each meeting maps driver codes to the sum of explicit place penalties or `back` for a back-of-grid order. Empty entries mean no such penalty was listed. Pit-lane starts and qualifying disqualifications are separate rulings. For example, the [Abu Dhabi 2024 grid](https://www.formula1.com/en/results/2024/races/1252/abu-dhabi/starting-grid) records a ten-place penalty for Leclerc.
+The [feature builder](../ai/preprocessing/podium_features.py) uses actual starters and official best Q1 laps. Q1 rank and the gap to the fastest lap use available starter times. The teammate gap is the driver's time minus the teammate's time in seconds. Missing teammates and missing profiles stay in the sample. The [penalty registry](../data/config/grid_penalties.json) encodes the published grid drops from the Formula 1 starting-grid notes linked in the race tables below. Each meeting maps driver codes to the sum of explicit place penalties or `back` for a back-of-grid order. Empty entries mean no such penalty was listed. Pit-lane starts and qualifying disqualifications are separate rulings. For example, the [Abu Dhabi 2024 grid](https://www.formula1.com/en/results/2024/races/1252/abu-dhabi/starting-grid) records a ten-place penalty for Leclerc.
 
 Form uses up to five earlier starts per driver in the archive. It includes mean classified finish, podium rate and retirement rate from the overview DNF field. Team form averages the last five available race means under the recorded team name. Missing finishes are skipped in means. A new driver has missing history until the next start. Histories advance after each race, including past test races, with no refitting. The archive has only two 2023 races. Late withdrawals can change field-relative inputs and the set of eligible drivers.
 
@@ -228,7 +230,7 @@ The exports cover 4,536 driver-session pairs with sample streams. Australia 2024
 ### Abu Dhabi 2024 and 2025
 
 - **Pérez, 2024.** Race control deleted and later reinstated his 83.559 s Q1 time. The CSV marks `reinstated = 1`. He started the race and retired on lap 1 with zero completed laps. His target is 0 and his race samples are in `outside_laps`. The incomplete laps of Pérez, Bottas, Colapinto and Lawson remain in `excluded_lap_records`.
-- **Russell, 2024, and Antonelli, 2025.** Code 104 appeared in throttle or brake on their best Q1 laps, in one and four samples respectively. Both laps carry the `raw_control_over_100` flag. The original values are intact. Decide how to handle them before interpolation.
+- **Russell, 2024, and Antonelli, 2025.** Code 104 appeared in throttle or brake on their best Q1 laps, in one and four samples respectively. Both laps carry the `raw_control_over_100` flag. The original values are intact. The later preprocessing clips throttle to 100 and treats any positive brake code as active on an in-memory copy.
 - **Additional numbers, 2024.** The FP2, FP3 and race batches contained 283 car samples and 272 location records for numbers outside the corresponding session rosters. All measured channels were zero. These rows remain in `raw/` only.
 
 ## Research questions
@@ -246,8 +248,8 @@ Use Abu Dhabi 2023 to validate the processing steps and compare results at the s
 |---|---|
 | Driver overview (`Abu_Dhabi_2023_overview.json`) | Start here for results, data volumes and gaps in about 59 KB |
 | Full JSON (`Abu_Dhabi_2023_full.json`) | 468,062,130 bytes uncompressed. The `drivers` array lists 20 drivers in grid order. The `fp1_only_drivers` array lists 10 additional FP1 participants |
-| [Driver files](../data/events/2023/abu_dhabi/drivers/) | Inspect one driver at a time, for example Verstappen (`01_VER.json`), Pérez (`09_PER.json`) or Sargeant (`20_SAR.json`) |
-| [API responses](../data/events/2023/abu_dhabi/raw/) | OpenF1 data by session, batch and driver. Concatenating batch files and extracted individual records would double-count samples |
+| Driver files in `data/events/2023/abu_dhabi/drivers/` | Inspect one driver at a time, for example Verstappen (`01_VER.json`), Pérez (`09_PER.json`) or Sargeant (`20_SAR.json`) |
+| API responses in `data/events/2023/abu_dhabi/raw/` | OpenF1 data by session, batch and driver. Concatenating batch files and extracted individual records would double-count samples |
 | Lap quality details (`quality.json`) | Session, driver number, lap, flags, window end method, sample count and maximum gap in seconds |
 
 Use `data/events/2023/abu_dhabi` for analysis. The original sample in `data/archive/AbuDhabi_2023_VER` is already part of the combined dataset.

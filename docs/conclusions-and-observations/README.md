@@ -1,5 +1,7 @@
 # Phase 2 findings · Predicting the Formula 1 podium
 
+[All phases](overall.md) · [Phase 1](phase-1-logbook.md) · [Phase 2](phase-2-logbook.md) · [Phase 3](phase-3-logbook.md) · [Metric definitions](../metrics.md)
+
 **The starting grid remained the strongest predictor.** Picking the first three starters found 25 of the 36 podium finishers across 12 validation races. The best neural network, test 026, averaged 23.4 correct picks over those races across five seeds. That left a shortfall of 1.6 picks.
 
 | Selection method | Mean hits out of three per validation race |

@@ -1,5 +1,7 @@
 # Why does the Q1 podium model overfit?
 
+> Historical plan and recorded findings. The study closed after test 055. See the [final synthesis](conclusions-and-observations/overall.md) and [reproduction guide](reproduction.md). Earlier references to test races include previously examined events.
+
 **Phase 2 · Tests 016–036 completed** · [Main findings](conclusions-and-observations/README.md) · [Detailed logbook](conclusions-and-observations/phase-2-logbook.md)
 
 The central question is how a multilayer perceptron behaves with few training examples and many input features. We use Formula 1 to investigate why an MLP overfits and which changes reduce that behavior. The [first phase 2 notebook](../ai/neural_network/experiments/tests_016_020.ipynb) compares four levels of lap detail against context alone.
@@ -60,7 +62,7 @@ The 10- and 25-point profiles both beat the 100-point profile in each of the thr
 
 At each run's selected epoch, the mean validation loss minus training loss rose from 0.050 for 016 to 0.247 for 020. At epoch 100 the gap was largest for 018, so the relationship depends on when it is measured. The standard deviation of the five 12-race validation scores rose from 0.112 for 016 to 0.240 for 020. The same five seeds cover the same races throughout.
 
-The [results table](../README.md#lap-resolution) and notebook separate validation from retrospective scores. The notebook also shows training and validation curves, the loss gap versus input width, how often the selected trio changed and seed-level comparisons.
+The [results table](conclusions-and-observations/phase-2-logbook.md) and notebook separate validation from retrospective scores. The notebook also shows training and validation curves, the loss gap versus input width, how often the selected trio changed and seed-level comparisons.
 
 ## Follow-up comparisons
 

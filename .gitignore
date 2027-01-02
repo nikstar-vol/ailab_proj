@@ -11,6 +11,10 @@
 /ai/preprocessing/output/**
 !/ai/preprocessing/output/.gitkeep
 /ai/neural_network/experiments/architecture/*/loss.png
+/ai/neural_network/experiments/podium/*/
+/ai/neural_network/experiments/100_epochs/
+/ai/neural_network/experiments/comparison/
+/ai/neural_network/experiments/validation/
 
 # Data exports and model artifacts outside the standard directories
 *.csv
@@ -23,6 +27,14 @@
 *.pkl
 *.joblib
 *.pt
+# Only these archived bundles belong to the published study.
+!/results/weights/q1_full.pt
+!/results/weights/q1_pca.pt
+!/results/weights/q1_pca_100.pt
+!/results/weights/q1_validation.pt
+!/results/weights/tests_001_005.pt
+!/results/weights/tests_006_010.pt
+!/results/weights/tests_011_015.pt
 *.onnx
 *.tmp
 *.part

@@ -71,7 +71,7 @@ We projected only the 600 standardized profile readings of 020. The 18 context f
 | 15–18 | 2.000 | 1.600 | 2.200 | 1.550 |
 | 19–22 | 2.000 | 1.850 | 2.100 | 2.100 |
 
-**Why did 026 lose to the grid overall?** The first window cost 2.8 hits across four races. The next two recovered 0.8 and 0.4. Across 12 races, 026 changed the grid trio 8.8 times on average, gaining 1.4 correct picks and losing 3.0. It improved on 020 in every window.
+**Why did 026 lose to the grid overall?** The first window cost 2.8 hits across four races. The next two recovered 0.8 and 0.4. Across 12 races, 026 changed the grid trio 8.8 times on average, gaining 1.4 correct picks and losing 3.0. It improved on 020 in every window. These gains and losses use changes in the total hits per race. The [later comparison](../metrics.md) counts individual exchanges and reports 4.6 gained and 6.2 lost for the same net difference of −1.6.
 
 PCA at 95% tied its random control overall. The 90% threshold had no matched random control. Projection scale and matrix choice remain possible explanations for some differences.
 
@@ -116,7 +116,7 @@ The mean loss gap rose from 0.181 at the selected epochs to 1.798 at epoch 100. 
 
 ## Reproducing the comparisons
 
-Run the [experiment script](../../ai/neural_network/experiments/podium_experiments.py) from the repository root with the [local inputs](../../README.md#local-inputs). Each command appends aggregate results to the run records. The four notebooks recompute plots in memory. The final command prints a loss chart for each of the 15 fits of test 036.
+Run the [experiment script](../../ai/neural_network/experiments/podium_experiments.py) from the repository root with the [local inputs](../../README.md#local-inputs). Each command appends aggregate results to the run records. The first four notebooks recompute plots only when training is enabled. The [036–040 notebook](../../ai/neural_network/experiments/tests_036_040.ipynb) includes 036 with the next phase. The final command prints a loss chart for each of the 15 fits of test 036.
 
 ```sh
 python ai/neural_network/experiments/podium_experiments.py --resolution
