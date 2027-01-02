@@ -4,7 +4,7 @@
 
 The project began with this comparison. Early models fitted training races well and struggled on later events. The study then examined input dimensionality, network capacity and overfitting. Across 55 numbered tests, **no neural network consistently beat picking the first three starters on the grid**.
 
-[Findings](docs/conclusions-and-observations/overall.md) · [Study timeline](docs/conclusions-and-observations/phase-1-logbook.md) · [Notebook guide](docs/notebooks.md) · [Figures and weights](results/README.md) · [Reproduction](docs/reproduction.md)
+[Findings](docs/conclusions-and-observations/overall.md) · [ML pipeline](#ml-pipeline) · [Study timeline](docs/conclusions-and-observations/phase-1-logbook.md) · [Notebook guide](docs/notebooks.md) · [Figures and weights](results/README.md) · [Reproduction](docs/reproduction.md)
 
 ## What changed with PCA?
 
@@ -33,6 +33,41 @@ The training column uses the largest window. Validation covers the next four rac
 | [001–015 · Initial models](docs/conclusions-and-observations/phase-1-logbook.md) | Which information adds to the grid? | Detailed telemetry increased training hits. The one extra retrospective hit in 007 came from Las Vegas 2025. Tests 011–015 addressed a separate teammate task. |
 | [016–036 · MLPs and PCA](docs/conclusions-and-observations/phase-2-logbook.md) | How do resolution, projection and capacity affect overfitting? | 026 beat the full profile in all three windows. Increasing capacity to 199,906 parameters gave 2.944 training hits and 1.567 validation hits. |
 | [037–055 · Extensions](docs/conclusions-and-observations/phase-3-logbook.md) | Can joint scoring, ranking or more history help? | Deep Sets led the architecture comparison against individual, attention and Transformer models. Both pretrained models matched the grid on validation. |
+
+## ML pipeline
+
+How much of a qualifying lap does the MLP need? In the [Phase 2 comparison](docs/conclusions-and-observations/phase-2-logbook.md), six channels sampled at 100 points along the lap give **600 readings per driver**. All three models keep the same 18 context features. Only the lap profile changes.
+
+```mermaid
+flowchart TD
+    CTX["<b>Pre-race context</b><br/>Grid, qualifying, form"] --> SPLIT
+    LAP["<b>Best official Q1 lap</b><br/>6 channels × 100 points"] --> SPLIT
+    SPLIT["<b>Split races by date</b><br/>Train on 18 · Validate on 4"]
+
+    SPLIT --> BASE["<b>016 · Context only</b><br/>18 inputs"]
+    SPLIT --> FULL["<b>020 · Full profile</b><br/>18 + 600 = 618 inputs"]
+    SPLIT --> PCA["<b>026 · PCA profile</b><br/>18 + 13 = 31 inputs"]
+
+    BASE --> MLP
+    FULL --> MLP
+    PCA --> MLP
+    MLP["<b>One MLP per variant</b><br/>Hidden layers · 32 and 16"]
+    MLP --> PICKS(["<b>Pick the top 3 drivers</b><br/>by score in each race"])
+    PICKS --> HITS["<b>Podium hits per race</b><br/>MLP vs. grid top 3"]
+
+    classDef source fill:#e0e7ff,stroke:#6366f1,color:#1e1b4b
+    classDef process fill:#f1f5f9,stroke:#64748b,color:#0f172a
+    classDef variant fill:#ccfbf1,stroke:#0d9488,color:#134e4a
+    classDef prediction fill:#134e4a,stroke:#0f766e,color:#ffffff
+    classDef outcome fill:#ffedd5,stroke:#ea580c,color:#7c2d12
+    class CTX,LAP source
+    class SPLIT,MLP process
+    class BASE,FULL,PCA variant
+    class PICKS prediction
+    class HITS outcome
+```
+
+The diagram shows the largest training window. To retain at least 80% of the variance in the lap profiles, test 026 needed **8, 11 and 13 components** after training on 10, 14 and 18 races, respectively. Each window used only its training races to fit imputation, scaling and PCA.
 
 ## Local inputs
 

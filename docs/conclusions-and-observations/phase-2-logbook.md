@@ -1,6 +1,6 @@
 # Phase 2 logbook · Tests 016–036
 
-[Main findings](README.md) · [Research plan](../ailab_research_plan.md) · [Run records](../experiments.md)
+[Previous phase](phase-1-logbook.md) · [Next phase](phase-3-logbook.md) · [Main findings](README.md) · [Research plan](../ailab_research_plan.md) · [Run records](../experiments.md)
 
 We asked whether a multilayer perceptron (MLP) could use a driver's best official Q1 lap to improve on the first three starters. Tests 016–036 cover 19 prediction models and two analyses of their representations. Repeated controls retain their original numbers.
 
