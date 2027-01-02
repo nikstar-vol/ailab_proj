@@ -4,7 +4,9 @@
 
 The project began with this comparison. Early models fitted training races well and struggled on later events. The study then examined input dimensionality, network capacity and overfitting. Across 55 numbered tests, **no neural network consistently beat picking the first three starters on the grid**.
 
-[Findings](docs/conclusions-and-observations/overall.md) · [ML pipeline](#ml-pipeline) · [Study timeline](docs/conclusions-and-observations/phase-1-logbook.md) · [Notebook guide](docs/notebooks.md) · [Figures and weights](results/README.md) · [Reproduction](docs/reproduction.md)
+**Logbooks** · [Phase 1 (001–015)](docs/conclusions-and-observations/phase-1-logbook.md) · [Phase 2 (016–036)](docs/conclusions-and-observations/phase-2-logbook.md) · [Phase 3 (037–055)](docs/conclusions-and-observations/phase-3-logbook.md)
+
+[Findings](docs/conclusions-and-observations/overall.md) · [ML pipeline](#ml-pipeline) · [Notebook guide](docs/notebooks.md) · [Figures and weights](results/README.md) · [Reproduction](docs/reproduction.md)
 
 ## What changed with PCA?
 

@@ -1,6 +1,8 @@
 # Phase 2 logbook · Tests 016–036
 
-[Previous phase](phase-1-logbook.md) · [Next phase](phase-3-logbook.md) · [Main findings](README.md) · [Research plan](../ailab_research_plan.md) · [Run records](../experiments.md)
+**Logbooks** · [Phase 1 (001–015)](phase-1-logbook.md) · **[Phase 2 (016–036)](phase-2-logbook.md)** · [Phase 3 (037–055)](phase-3-logbook.md)
+
+[Main findings](README.md) · [Research plan](../ailab_research_plan.md) · [Run records](../experiments.md)
 
 We asked whether a multilayer perceptron (MLP) could use a driver's best official Q1 lap to improve on the first three starters. Tests 016–036 cover 19 prediction models and two analyses of their representations. Repeated controls retain their original numbers.
 
@@ -126,4 +128,4 @@ python ai/neural_network/experiments/podium_experiments.py --representation
 python ai/neural_network/experiments/podium_experiments.py --large
 ```
 
-[Continue to Phase 3 · Comparing drivers within each race](phase-3-logbook.md)
+**Logbooks** · [Phase 1 (001–015)](phase-1-logbook.md) · **[Phase 2 (016–036)](phase-2-logbook.md)** · [Phase 3 (037–055)](phase-3-logbook.md)

@@ -1,6 +1,8 @@
 # Phase 1 · From lap profiles to compact features
 
-[Next phase](phase-2-logbook.md) · [Technical log](../experiments.md) · [Early measurements](../session.md#full-profiles-and-pca) · [Archived figures](../../results/README.md)
+**Logbooks** · **[Phase 1 (001–015)](phase-1-logbook.md)** · [Phase 2 (016–036)](phase-2-logbook.md) · [Phase 3 (037–055)](phase-3-logbook.md)
+
+[Technical log](../experiments.md) · [Early measurements](../session.md#full-profiles-and-pca) · [Archived figures](../../results/README.md)
 
 The initial aim was to compare the results of a multilayer perceptron (MLP) with and without principal component analysis (PCA) on qualifying telemetry. The [original proposal](../history/mlp-pca-proposal.md) already raised the possibility of overfitting. Explaining that behavior became the primary research question only after the first comparisons.
 
@@ -92,3 +94,5 @@ Both 013 and 015 gained one correct pair. The lower Brier score for 015 indicate
 ## Why 016 came next
 
 The strongest training fit in 003 coincided with poor later performance. The earlier comparisons changed context, profile width or capacity together. [Phase 2](phase-2-logbook.md) returned to the podium task and fixed 18 context inputs. Test 016 established that reference before 017–020 added six channels at increasing resolutions. This gave the study a direct way to examine the cost of more detail.
+
+**Logbooks** · **[Phase 1 (001–015)](phase-1-logbook.md)** · [Phase 2 (016–036)](phase-2-logbook.md) · [Phase 3 (037–055)](phase-3-logbook.md)

@@ -2,6 +2,8 @@
 
 > Historical plan and recorded findings. The study closed after test 055. See the [final synthesis](conclusions-and-observations/overall.md) and [reproduction guide](reproduction.md). Earlier references to test races include previously examined events.
 
+**Logbooks** · [Phase 1 (001–015)](conclusions-and-observations/phase-1-logbook.md) · [Phase 2 (016–036)](conclusions-and-observations/phase-2-logbook.md) · [Phase 3 (037–055)](conclusions-and-observations/phase-3-logbook.md)
+
 **Completed · tests 037–055.** The main comparison covers 037–051. The follow-ups cover longer histories and pretraining. The starting grid remains the preferred rule for maximizing correct podium picks. The selected Deep Sets model improved on the Phase 2 MLP. It trailed the grid on validation and tied it on the previously examined races.
 
 ## Final comparison

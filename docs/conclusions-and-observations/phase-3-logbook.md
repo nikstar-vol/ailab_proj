@@ -1,6 +1,8 @@
 # Phase 3 · Comparing drivers within each race
 
-[Previous phase](phase-2-logbook.md) · [Plan and results](../phase-3-research-plan.md) · [Run records](../experiments.md) · [Conclusion](phase-3.md)
+**Logbooks** · [Phase 1 (001–015)](phase-1-logbook.md) · [Phase 2 (016–036)](phase-2-logbook.md) · **[Phase 3 (037–055)](phase-3-logbook.md)**
+
+[Plan and results](../phase-3-research-plan.md) · [Run records](../experiments.md) · [Conclusion](phase-3.md)
 
 The MLP study left the grid ahead. A podium has exactly three places. Would learning from whole fields help the model replace the right starters? These extensions kept the unordered three-driver decision.
 
@@ -79,3 +81,5 @@ Pretrain a one-input Deep Sets model on the 22 races of 2022. Average the pairwi
 The benefit of adding the summaries was 0.117 hits without pretraining and zero after pretraining. Test 053 exchanged two correct drivers once. Test 055 matched every grid trio. The hypothesis that pretraining would help exploit the summaries received no support here. Extra optimization and the retirement objective also changed together.
 
 [051–055 notebook](../../ai/neural_network/experiments/tests_051_055.ipynb) · [Overall findings and limits](overall.md)
+
+**Logbooks** · [Phase 1 (001–015)](phase-1-logbook.md) · [Phase 2 (016–036)](phase-2-logbook.md) · **[Phase 3 (037–055)](phase-3-logbook.md)**
